@@ -50,7 +50,7 @@ The artwork is rendered with Blender by `trunk/tools/render_studio_art.py`.
 
 ## Building guitarix from source code
 
-- git clone -b studio-gui https://github.com/oscar0pavon/guitarix.git
+- git clone https://github.com/oscar0pavon/guitarix.git
 - cd guitarix
 - git submodule update --init --recursive
 - cd trunk
