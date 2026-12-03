@@ -1,6 +1,7 @@
 /*
  * Copyright (C) 2009, 2010 Hermann Meyer, James Warden, Andreas Degert
  * Copyright (C) 2011 Pete Shorthose
+ * Modified 2026 by Oscar Pavon: opens the studio window.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

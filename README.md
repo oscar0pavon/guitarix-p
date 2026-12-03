@@ -1,6 +1,14 @@
 # guitarix
 
-![guitarix](https://a.fsdn.com/con/app/proj/guitarix/screenshots/Guitarix_Dark.png/max/max/1)
+> **Unofficial fork** of [Guitarix](https://github.com/brummer10/guitarix), modified by Oscar Pavon since December 2026
+> to add an amp-style window. It is not maintained or endorsed by the Guitarix authors,
+> so please report problems with this fork here and not to them.
+>
+> **AI project:** the changes in this fork are written by AI (Claude, by Anthropic) under the direction of
+> Oscar Pavon, who does not write the code. Review and test it before you rely on it.
+> The original Guitarix code is the work of its own authors.
+
+![Studio window of this fork](documentation/studio-window.png)
 
 Guitarix is a modular, virtual amplifier for Linux.
 With Guitarix you can choose different preamp and amp models
@@ -47,6 +55,15 @@ The artwork is rendered with Blender by `trunk/tools/render_studio_art.py`.
 
 [LV2 plugins](/documentation/lv2-plugins-overview.md)
 
+
+## License and credits
+
+Guitarix is the work of Hermann Meyer, James Warden, Andreas Degert, Pete Shorthose and the other
+Guitarix contributors. The changes in this fork are Copyright (C) 2026 Oscar Pavon.
+
+The code written for Guitarix, including these changes, is licensed under the GPL version 2 or later.
+Some bundled parts are GPL or LGPL version 3 or later, so Guitarix as a whole is distributed under
+the GPL version 3 or later. See [trunk/COPYING](trunk/COPYING).
 
 ## Building guitarix from source code
 
