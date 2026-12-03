@@ -1,0 +1,337 @@
+"""Renders the studio window artwork.
+
+blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [amp|knob]
+
+Coordinates are those of the window canvas: x to the right, y downwards.
+"""
+import math
+import os
+import sys
+import tempfile
+
+import bpy
+import numpy as np
+
+CANVAS_W, CANVAS_H = 1000, 780
+KNOB_CELL, KNOB_RADIUS, KNOB_FRAMES = 80, 30, 101
+START_ANGLE, SWEEP_ANGLE = 0.75 * math.pi, 1.5 * math.pi
+PIXELS_PER_UNIT = 2
+UNIT = 0.01
+
+
+def at(x, y, z=0):
+    return (x * UNIT, -y * UNIT, z * UNIT)
+
+
+def material(name, color, roughness=0.5, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Base Color"].default_value = (*color, 1)
+    bsdf.inputs["Roughness"].default_value = roughness
+    bsdf.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+def add_noise(mat, scale, strength, stretch=(1, 1, 1), colors=None):
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    bsdf = nodes["Principled BSDF"]
+    coords = nodes.new("ShaderNodeNewGeometry")
+    mapping = nodes.new("ShaderNodeMapping")
+    mapping.inputs["Scale"].default_value = stretch
+    noise = nodes.new("ShaderNodeTexNoise")
+    noise.inputs["Scale"].default_value = scale
+    noise.inputs["Detail"].default_value = 2
+    bump = nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = strength
+    bump.inputs["Distance"].default_value = 0.03
+    links.new(coords.outputs["Position"], mapping.inputs["Vector"])
+    links.new(mapping.outputs["Vector"], noise.inputs["Vector"])
+    links.new(noise.outputs["Fac"], bump.inputs["Height"])
+    links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+    if colors:
+        ramp = nodes.new("ShaderNodeValToRGB")
+        for element, position, color in zip(ramp.color_ramp.elements, (0.35, 0.65), colors):
+            element.position = position
+            element.color = (*color, 1)
+        links.new(noise.outputs["Fac"], ramp.inputs["Fac"])
+        links.new(ramp.outputs["Color"], bsdf.inputs["Base Color"])
+    return mat
+
+
+def finish(obj, mat, bevel=0, smooth=True):
+    obj.data.materials.append(mat)
+    if bevel:
+        modifier = obj.modifiers.new("bevel", "BEVEL")
+        modifier.width = bevel * UNIT
+        modifier.segments = 5
+    if smooth and hasattr(obj.data, "polygons"):
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
+    return obj
+
+
+def box(x1, y1, x2, y2, z1, z2, mat, bevel=2):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at((x1 + x2) / 2, (y1 + y2) / 2, (z1 + z2) / 2))
+    obj = bpy.context.object
+    obj.scale = ((x2 - x1) * UNIT, (y2 - y1) * UNIT, (z2 - z1) * UNIT)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return finish(obj, mat, bevel, smooth=False)
+
+
+def cylinder(x, y, z1, z2, radius, mat, bevel=1, vertices=96):
+    bpy.ops.mesh.primitive_cylinder_add(
+        vertices=vertices, radius=radius * UNIT, depth=(z2 - z1) * UNIT, location=at(x, y, (z1 + z2) / 2))
+    obj = finish(bpy.context.object, mat, bevel)
+    obj.data.set_sharp_from_angle(angle=math.radians(35))
+    return obj
+
+
+def torus(x, y, z, major, minor, mat):
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=major * UNIT, minor_radius=minor * UNIT,
+        major_segments=96, minor_segments=24, location=at(x, y, z))
+    return finish(bpy.context.object, mat)
+
+
+def tube(points, radius, mat):
+    curve = bpy.data.curves.new("tube", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = radius * UNIT
+    curve.use_fill_caps = True
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(len(points) - 1)
+    for point, position in zip(spline.bezier_points, points):
+        point.co = at(*position)
+        point.handle_left_type = point.handle_right_type = "AUTO"
+    obj = bpy.data.objects.new("tube", curve)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def text(body, x, y, z, size, mat):
+    curve = bpy.data.curves.new("text", "FONT")
+    curve.body = body
+    curve.size = size * UNIT
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.shear = 0.3
+    curve.extrude = 2 * UNIT
+    curve.bevel_depth = 0.7 * UNIT
+    curve.offset = 0.4 * UNIT
+    obj = bpy.data.objects.new("text", curve)
+    obj.location = at(x, y, z)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def sun(rotation, strength, angle):
+    light = bpy.data.lights.new("sun", "SUN")
+    light.energy = strength
+    light.angle = angle
+    obj = bpy.data.objects.new("sun", light)
+    obj.rotation_euler = rotation
+    bpy.context.collection.objects.link(obj)
+
+
+def new_scene(width, height, samples):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = True
+    scene.render.resolution_x = width * PIXELS_PER_UNIT
+    scene.render.resolution_y = height * PIXELS_PER_UNIT
+    scene.render.film_transparent = True
+    scene.render.image_settings.color_mode = "RGBA"
+    scene.view_settings.view_transform = "Standard"
+
+    camera = bpy.data.cameras.new("camera")
+    camera.type = "ORTHO"
+    camera.ortho_scale = max(width, height) * UNIT
+    obj = bpy.data.objects.new("camera", camera)
+    obj.location = at(width / 2, height / 2, 2000)
+    bpy.context.collection.objects.link(obj)
+    scene.camera = obj
+
+    world = bpy.data.worlds.new("world")
+    world.use_nodes = True
+    background = world.node_tree.nodes["Background"]
+    background.inputs["Color"].default_value = (0.8, 0.82, 0.85, 1)
+    background.inputs["Strength"].default_value = 0.35
+    scene.world = world
+    sun((math.radians(-48), math.radians(-28), 0), 3.0, math.radians(18))
+    sun((math.radians(20), math.radians(45), 0), 0.8, math.radians(40))
+    return scene
+
+
+def render(scene, path):
+    scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+
+
+def screw(x, y, z, chrome, dark):
+    cylinder(x, y, z, z + 4, 6, chrome, bevel=2)
+    box(x - 4, y - 1, x + 4, y + 1, z + 3, z + 4.3, dark, bevel=0)
+
+
+def corner_protector(x, y, dx, dy, z, chrome, dark):
+    box(min(x, x + 40 * dx), min(y, y + 14 * dy), max(x, x + 40 * dx), max(y, y + 14 * dy), z, z + 5, chrome)
+    box(min(x, x + 14 * dx), min(y, y + 40 * dy), max(x, x + 14 * dx), max(y, y + 40 * dy), z, z + 5, chrome)
+    screw(x + 8 * dx, y + 8 * dy, z + 5, chrome, dark)
+
+
+def cabinet_shell(x1, y1, x2, y2, depth, window, tolex, piping, chrome, dark):
+    left, top, right, bottom = window
+    box(x1, y1, x2, top, -80, depth, tolex, bevel=14)
+    box(x1, bottom, x2, y2, -80, depth, tolex, bevel=14)
+    box(x1, top - 14, left, bottom + 14, -80, depth - 0.5, tolex, bevel=6)
+    box(right, top - 14, x2, bottom + 14, -80, depth - 0.5, tolex, bevel=6)
+    corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
+    for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
+        tube([(ax, ay, depth - 2), (bx, by, depth - 2)], 3.5, piping)
+    for x, dx in ((x1, 1), (x2, -1)):
+        for y, dy in ((y1, 1), (y2, -1)):
+            corner_protector(x, y, dx, dy, depth - 1, chrome, dark)
+
+
+def weave(x1, y1, x2, y2, z, pitch, mat_a, mat_b):
+    for index, y in enumerate(np.arange(y1, y2, pitch)):
+        tube([(x1, y, z + (index % 2)), (x2, y, z + (index % 2))], pitch * 0.2, mat_a)
+    for index, x in enumerate(np.arange(x1, x2, pitch)):
+        tube([(x, y1, z + 1 - (index % 2)), (x, y2, z + 1 - (index % 2))], pitch * 0.2, mat_b)
+
+
+def speaker(x, y, radius, paper, rubber, chrome, dark):
+    torus(x, y, -22, radius, 11, rubber)
+    for step in range(9):
+        torus(x, y, -26 - step * 3, radius * (0.9 - step * 0.07), radius * 0.04, paper)
+    bpy.ops.mesh.primitive_uv_sphere_add(
+        segments=64, ring_count=32, radius=radius * 0.3 * UNIT, location=at(x, y, -52))
+    finish(bpy.context.object, chrome)
+    for corner in range(4):
+        a = math.pi / 4 + corner * math.pi / 2
+        screw(x + (radius + 14) * math.cos(a), y + (radius + 14) * math.sin(a), -20, chrome, dark)
+
+
+def build_amp():
+    tolex = add_noise(material("tolex", (0.012, 0.012, 0.013), 0.42), 22, 0.9)
+    piping = material("piping", (0.62, 0.56, 0.42), 0.35)
+    chrome = material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0)
+    dark = material("dark", (0.008, 0.008, 0.008), 0.7)
+    rubber = material("rubber", (0.015, 0.015, 0.015), 0.35)
+    gold = add_noise(material("gold", (0.62, 0.45, 0.19), 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
+    cloth = material("cloth", (0.20, 0.15, 0.08), 0.8)
+    thread = material("thread", (0.035, 0.03, 0.025), 0.7)
+    paper = material("paper", (0.045, 0.04, 0.035), 0.8)
+    jewel = material("jewel", (0.18, 0.005, 0.005), 0.08)
+
+    cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), tolex, piping, chrome, dark)
+    box(70, 58, 930, 224, -60, -12, dark)
+    weave(75, 62, 925, 220, -2, 6, cloth, thread)
+    text("Guitarix", 500, 138, 14, 92, chrome)
+
+    box(75, 236, 925, 330, 38, 45, gold, bevel=2)
+    for x in (88, 912):
+        for y in (248, 318):
+            screw(x, y, 44, chrome, dark)
+    cylinder(125, 276, 44, 50, 19, chrome, bevel=2, vertices=6)
+    cylinder(125, 276, 50, 60, 13, chrome, bevel=3)
+    cylinder(875, 272, 44, 52, 17, chrome, bevel=3)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=12 * UNIT, location=at(875, 272, 52))
+    finish(bpy.context.object, jewel)
+
+    for x in (390, 610):
+        box(x - 22, 18, x + 22, 36, 0, 22, chrome, bevel=5)
+    tube([(390, 24, 18), (420, 8, 28), (500, 6, 30), (580, 8, 28), (610, 24, 18)], 9, rubber)
+
+    cabinet_shell(20, 366, 980, 760, 30, (62, 408, 938, 718), tolex, piping, chrome, dark)
+    box(55, 400, 945, 726, -90, -70, dark)
+    for x in (285, 715):
+        speaker(x, 563, 135, paper, rubber, chrome, dark)
+    weave(62, 408, 938, 718, 0, 7, thread, thread)
+    text("Guitarix", 500, 739, 33, 30, chrome)
+    for x in (110, 890):
+        box(x - 35, 756, x + 35, 776, -40, 10, rubber, bevel=6)
+
+    cylinder(125, 276, 58, 96, 12, chrome, bevel=3)
+    cylinder(125, 276, 94, 108, 8, rubber, bevel=3)
+    tube([(125, 276, 104), (122, 300, 112), (100, 350, 92), (55, 384, 62), (-30, 396, 50)], 7, rubber)
+
+
+def build_knob():
+    bakelite = material("bakelite", (0.006, 0.006, 0.007), 0.22)
+    aluminium = add_noise(material("aluminium", (0.78, 0.76, 0.72), 0.28, 1.0), 40, 0.12)
+    white = material("white", (0.85, 0.83, 0.76), 0.4)
+    center = KNOB_CELL / 2
+
+    bpy.ops.mesh.primitive_plane_add(size=4 * KNOB_CELL * UNIT, location=at(center, center, 0))
+    bpy.context.object.is_shadow_catcher = True
+
+    parts = [
+        cylinder(center, center, 1, 7, KNOB_RADIUS, bakelite, bevel=3),
+        cylinder(center, center, 7, 27, KNOB_RADIUS * 0.72, bakelite, bevel=4),
+        cylinder(center, center, 27, 30, KNOB_RADIUS * 0.50, aluminium, bevel=1.5),
+    ]
+    for index in range(18):
+        a = 2 * math.pi * index / 18
+        r = KNOB_RADIUS * 0.72
+        parts.append(cylinder(center + r * math.cos(a), center + r * math.sin(a), 7, 25, 2.2, bakelite))
+    parts.append(box(center + 5, center - 1.6, center + KNOB_RADIUS * 0.96, center + 1.6, 6, 8.5, white, bevel=1))
+    parts.append(box(center + 2, center - 1.3, center + KNOB_RADIUS * 0.46, center + 1.3, 29, 30.6, bakelite, bevel=0.5))
+
+    pivot = bpy.data.objects.new("pivot", None)
+    pivot.location = at(center, center, 0)
+    bpy.context.collection.objects.link(pivot)
+    bpy.context.view_layer.update()
+    for part in parts:
+        part.parent = pivot
+        part.matrix_parent_inverse = pivot.matrix_world.inverted()
+    return pivot
+
+
+def shadow_fade(size):
+    axis = (np.arange(size) + 0.5) / PIXELS_PER_UNIT - KNOB_CELL / 2
+    distance = np.hypot(*np.meshgrid(axis, axis))
+    edge = KNOB_CELL / 2
+    return np.clip((edge - distance) / (edge - KNOB_RADIUS - 1), 0, 1).astype(np.float32)
+
+
+def render_knob_strip(path):
+    scene = new_scene(KNOB_CELL, KNOB_CELL, 48)
+    pivot = build_knob()
+    size = KNOB_CELL * PIXELS_PER_UNIT
+    strip = np.zeros((size, size * KNOB_FRAMES, 4), dtype=np.float32)
+    with tempfile.TemporaryDirectory() as directory:
+        frame_path = os.path.join(directory, "frame.png")
+        for frame in range(KNOB_FRAMES):
+            pivot.rotation_euler.z = -(START_ANGLE + SWEEP_ANGLE * frame / (KNOB_FRAMES - 1))
+            render(scene, frame_path)
+            image = bpy.data.images.load(frame_path)
+            pixels = np.empty(size * size * 4, dtype=np.float32)
+            image.pixels.foreach_get(pixels)
+            strip[:, frame * size:(frame + 1) * size] = pixels.reshape(size, size, 4)
+            bpy.data.images.remove(image)
+    strip[:, :, 3] *= np.tile(shadow_fade(size), (1, KNOB_FRAMES))
+    result = bpy.data.images.new("strip", size * KNOB_FRAMES, size, alpha=True)
+    result.pixels.foreach_set(strip.ravel())
+    result.filepath_raw = path
+    result.file_format = "PNG"
+    result.save()
+
+
+def main():
+    arguments = sys.argv[sys.argv.index("--") + 1:]
+    output = os.path.abspath(arguments[0])
+    wanted = arguments[1:] or ["amp", "knob"]
+    if "amp" in wanted:
+        scene = new_scene(CANVAS_W, CANVAS_H, 96)
+        build_amp()
+        render(scene, os.path.join(output, "studio_amp.png"))
+    if "knob" in wanted:
+        render_knob_strip(os.path.join(output, "studio_knob.png"))
+
+
+main()

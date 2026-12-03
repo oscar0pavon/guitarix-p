@@ -267,6 +267,7 @@ public:
  */
 
 class MainWindow;
+namespace gx_studio { class StudioWindow; }
 class RackContainer;
 class MiniRackBox;
 
@@ -841,6 +842,7 @@ private:
     gx_gui::StackBoxBuilder boxbuilder;
     UIManager uimanager;
     GxActions actions;
+    std::unique_ptr<gx_studio::StudioWindow> studio;
     PluginDict plugin_dict;
     int oldpos;
     int scrl_size_x;
@@ -881,6 +883,10 @@ private:
     bool is_variable_size();
     void maybe_change_resizable(void);
     void on_show_rack();
+    void show_main_window();
+    void show_classic_window();
+    bool on_classic_delete();
+    bool on_studio_delete();
     void on_preset_action();
     void on_compress_all();
     void on_expand_all();

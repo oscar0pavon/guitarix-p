@@ -24,6 +24,24 @@ are influenced by some popular hardware units,
 for example the Tube Screamer is, not surprisingly, based off of the Ibanez Tube Screamer.
 Guitarix can also load up LADSPA and LV2 plugins to comply the effect chain.
 
+## Studio window (this fork)
+
+This fork opens a new window styled like a real amp stack, on the same audio engine.
+
+- Amp head with Gain, Bass, Middle, Treble, Presence and Master. The red lamp switches the tone stack and presence on and off.
+- Top bar with Input, Gate, preset selector, Mute and Output.
+- Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
+- Click a knob's name to switch its module on or off.
+- **Classic view** opens the original window with the rack and all other features.
+
+It is a work in progress, see [TODO.md](TODO.md). Session management (NSM), Live Play and hide-on-quit startup options open the classic window.
+
+To try it without installing, build as below and run from `trunk`:
+
+    ./build/src/gx_head/guitarix -B src/gx_head/builder
+
+The artwork is rendered with Blender by `trunk/tools/render_studio_art.py`.
+
 ## Documentation
 [Standalone app](/documentation/standalone-app-overview.md)
 
@@ -32,7 +50,7 @@ Guitarix can also load up LADSPA and LV2 plugins to comply the effect chain.
 
 ## Building guitarix from source code
 
-- git clone https://github.com/brummer10/guitarix.git
+- git clone -b studio-gui https://github.com/oscar0pavon/guitarix.git
 - cd guitarix
 - git submodule update --init --recursive
 - cd trunk

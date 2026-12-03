@@ -117,6 +117,9 @@ def build(bld):
         './gui/gxw_mm_controllers.cpp',
         './gui/gx_main_boxes.cpp',
         './gui/gx_portmap.cpp',
+        './gui/gx_knob.cpp',
+        './gui/gx_knob_panel.cpp',
+        './gui/gx_studio_window.cpp',
         './gui/gx_main.cpp',
         ]
 
@@ -129,6 +132,8 @@ def build(bld):
         './builder/jackstarter.glade',
         './builder/mainpanel.glade',
         './builder/ampbox.glade',
+        './builder/studio_amp.png',
+        './builder/studio_knob.png',
         './builder/liveplay.glade',
         './builder/ladspaliste.glade',
         './builder/crybaby_ui.glade',

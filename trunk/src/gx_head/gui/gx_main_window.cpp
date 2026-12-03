@@ -23,6 +23,7 @@
  */
 
 #include <guitarix.h>
+#include "gx_studio_window.h"
 #include <gtkmm/accelmap.h>
 #include "jsonrpc.h"
 #include <boost/algorithm/string/replace.hpp>
@@ -2479,16 +2480,45 @@ void MainWindow::hide_extended_settings() {
     }
 }
 
+void MainWindow::show_main_window() {
+    if (nsmsig.nsm_session_control || options.get_liveplaygui() || options.get_hideonquit()) {
+        bld.window->show();
+        return;
+    }
+    studio = std::make_unique<gx_studio::StudioWindow>(machine);
+    studio->signal_classic_view().connect(
+        sigc::mem_fun(*this, &MainWindow::show_classic_window));
+    studio->signal_delete_event().connect(
+        sigc::hide(sigc::mem_fun(*this, &MainWindow::on_studio_delete)));
+    studio->show();
+}
+
+void MainWindow::show_classic_window() {
+    bld.window->present();
+}
+
+bool MainWindow::on_classic_delete() {
+    if (studio) {
+        bld.window->hide();
+        return true;
+    }
+    return on_quit();
+}
+
+bool MainWindow::on_studio_delete() {
+    return on_quit();
+}
+
 void MainWindow::run() {
     int port = options.get_rpcport();
     if (machine.get_jack() && port != RPCPORT_DEFAULT && port != RPCPORT_NONE) {
         machine.start_socket(sigc::ptr_fun(Gtk::Main::quit), options.get_rpcaddress(), port);
-        bld.window->show();
+        show_main_window();
     if (options.get_liveplaygui()) bld.liveplay_button->set_active();
         Gtk::Main::run();
     } else {
         if (!nsmsig.nsm_session_control || options.mainwin_visible) {
-            bld.window->show();
+            show_main_window();
             if (nsmsig.nsm_session_control) nsmsig.trigger_nsm_gui_is_shown();
         } else {
             if (nsmsig.nsm_session_control) nsmsig.trigger_nsm_gui_is_hidden();
@@ -2688,7 +2718,7 @@ MainWindow::MainWindow(gx_engine::GxMachineBase& machine_, gx_system::CmdlineOpt
     bld.window->signal_window_state_event().connect(
 	sigc::mem_fun(*this, &MainWindow::on_window_state_changed));
     bld.window->signal_delete_event().connect(
-	sigc::hide(sigc::mem_fun(this, &MainWindow::on_quit)));
+	sigc::hide(sigc::mem_fun(this, &MainWindow::on_classic_delete)));
     bld.window->signal_configure_event().connect_notify(
 	sigc::mem_fun(*this, &MainWindow::on_configure_event));
     bld.window->signal_visibility_notify_event().connect(
@@ -2969,10 +2999,10 @@ MainWindow::~MainWindow() {
 #ifndef NDEBUG
     theme.set_window(nullptr);
 #endif
-    int mainwin_width;
-    bld.window->get_size(mainwin_width, options.mainwin_height);
     Glib::RefPtr<Gdk::Window> win = bld.window->get_window();
     if (win) {
+	int mainwin_width;
+	bld.window->get_size(mainwin_width, options.mainwin_height);
 	win->get_root_origin(options.mainwin_x, options.mainwin_y);
     }
     if (actions.presets->get_active()) {
