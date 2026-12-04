@@ -127,6 +127,29 @@ void InputMeter::process(int count, float *input, float*, PluginDef*) {
 }
 
 
+CabinetTrim::CabinetTrim()
+    : PluginDef() {
+    version = PLUGINDEF_VERSION;
+    id = "cabinettrim";
+    name = "?cabinettrim";
+    mono_audio = process;
+    register_params = regparam;
+}
+
+float CabinetTrim::decibels = 0;
+
+int CabinetTrim::regparam(const ParamReg& reg) {
+    reg.registerFloatVar("cabinettrim.level", "", "S", _("Cabinet level match"), &decibels, 0.0, -30.0, 30.0, 0.1, 0);
+    return 0;
+}
+
+void CabinetTrim::process(int count, float *input, float *output, PluginDef*) {
+    const float gain = std::pow(10.0f, decibels / 20);
+    for (int i = 0; i < count; i++) {
+        output[i] = input[i] * gain;
+    }
+}
+
 /****************************************************************
  ** class TunerAdapter
  */

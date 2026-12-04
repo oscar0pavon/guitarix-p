@@ -94,6 +94,7 @@ public:
     Directout directout;
     MaxLevel maxlevel;
     InputMeter inputmeter;
+    CabinetTrim cabinettrim;
     OscilloscopeAdapter oscilloscope;
     ConvolverMonoAdapter mono_convolver;
     ConvolverStereoAdapter stereo_convolver;

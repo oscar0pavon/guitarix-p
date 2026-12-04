@@ -39,6 +39,7 @@ This fork opens a new window styled like a real amp stack, on the same audio eng
 - Four amps, each with its own look and sound: Crystal Clean, Vintage Blues, Classic Rock and Modern Metal.
   Choosing one sets the tubes, tone stack, cabinet, noise gate and knobs.
 - Amp head with Gain, Drive, Bass, Middle, Treble, Presence and Master. The lamp switches the tone stack and presence on and off.
+- Choosing an amp starts from a clean sound: rack effects off and cabinet tone reset. Cabinet models play at matching levels.
 - Cabinet selector with the matching speaker layout, and a separate cabinet color.
 - Top bar with Input, Gate, preset selector, Mute and Output, with input and output level meters.
 - Choosing an amp switches off NAM, RTNeural and the mono convolver. The window shows them if a preset turns them on again.

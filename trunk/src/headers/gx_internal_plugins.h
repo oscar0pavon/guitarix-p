@@ -77,6 +77,16 @@ public:
 };
 
 
+class CabinetTrim: public PluginDef {
+private:
+    static float decibels;
+    static void process(int count, float *input, float *output, PluginDef*);
+    static int regparam(const ParamReg& reg);
+public:
+    CabinetTrim();
+};
+
+
 /****************************************************************
  ** class TunerAdapter
  */

@@ -190,6 +190,7 @@ void AmpStack::show_design() {
 void AmpStack::show_cabinet() {
     front = load_art(machine, front_artwork(machine));
     speakers = load_art(machine, speaker_artwork(machine));
+    match_cabinet_level(machine);
     refresh();
 }
 

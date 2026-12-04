@@ -1,27 +1,35 @@
 # TODO
 
+## Next: Studio presets
+- [ ] Own `Studio` bank with one factory preset per amp
+- [ ] Save and Save As in the top bar
+- [ ] A preset holds amp, tubes, tone stack, cabinet, color, gate and knobs
+- [ ] Keep Input and Output fixed when switching (proposed, not decided)
+- [ ] List only Studio presets in the studio window, old banks stay in Classic view
+
+## Sound
+- [ ] Judge the four amps and the cabinets by ear with a real guitar
+- [ ] Find why an existing config still plays up to 2.4 dB quieter than a fresh one
+- [ ] Check that Modern Metal chugs no longer sound like a bass
+- [ ] Keep effects switched on by the user when choosing an amp (choosing an amp switches them off)
+- [ ] Match the level when the tubes are changed by hand
+
 ## Verify
 - [ ] Sound with the amp head knobs
+- [ ] Cabinet and Color lists in the studio window
 - [ ] Switching between several presets
 - [ ] Mute button silences the output
 - [ ] `./waf install` includes the artwork and the installed build starts
 
-## Studio presets
-- [ ] Own `Studio` bank that starts from a clean state, so old presets do not leak into the sound
-- [ ] Keep Input and Output fixed when switching (proposed, not decided)
-- [ ] Find which old setting makes the amps clip with an existing config
-
 ## Studio window
 - [ ] Cabinet Level, Bass and Treble knobs
-- [ ] Match the loudness of the cabinet models
-- [ ] Save presets
 - [ ] Keyboard shortcuts, including preset keys
 - [ ] MIDI learn on the knobs
 - [ ] Tuner
 - [ ] Pages for pedals, EQ and effects
+- [ ] New screenshot for the README
 
 ## Look
-- [ ] Tune the sound and volume of each amp by ear
 - [ ] Different shapes and knob styles per amp
 - [ ] Proportions: larger head and knobs, smaller cabinet
 - [ ] Final name and logo

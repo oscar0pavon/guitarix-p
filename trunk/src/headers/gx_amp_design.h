@@ -57,6 +57,7 @@ extern const std::vector<AmpDesign> amp_designs;
 std::string head_artwork(const AmpDesign& design);
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
+void match_cabinet_level(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);
 void apply_design(gx_engine::GxMachineBase& machine, int index);
 std::string active_replacements(gx_engine::GxMachineBase& machine);

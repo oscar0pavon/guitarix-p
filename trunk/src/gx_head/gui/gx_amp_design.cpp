@@ -27,12 +27,7 @@ namespace {
 const Color dark_ink = {0.07, 0.05, 0.02};
 const Color light_ink = {0.91, 0.89, 0.85};
 
-struct Replacement {
-    const char *name;
-    const char *switch_id;
-};
-
-const Replacement replacements[] = {
+const std::pair<const char*, const char*> replacements[] = {
     {"NAM",              "nam.on_off"},
     {"NAM",              "snam.on_off"},
     {"NAM Multi",        "mnam.on_off"},
@@ -42,13 +37,64 @@ const Replacement replacements[] = {
     {"Convolver",        "jconv_mono.on_off"},
 };
 
-const std::pair<const char*, const char*> speaker_layouts[] = {
-    {"4x12", "4x12"}, {"Marshall", "4x12"}, {"HighGain", "4x12"},
-    {"2x12", "2x12"}, {"Twin", "2x12"}, {"AC-30", "2x12"},
-    {"1x12", "1x12"}, {"Princeton", "1x12"}, {"A2", "1x12"},
-    {"4x10", "4x10"}, {"Bassman", "4x10"},
-    {"2x10", "2x10"},
+struct CabinetModel {
+    const char *id;
+    const char *speakers;
+    float trim;
 };
+
+const CabinetModel cabinet_models[] = {
+    {"4x12",      "4x12",  -4.7},
+    {"2x12",      "2x12",  -5.2},
+    {"1x12",      "1x12",   0.4},
+    {"4x10",      "4x10",  -0.5},
+    {"2x10",      "2x10",   1.2},
+    {"HighGain",  "4x12",  -7.8},
+    {"Twin",      "2x12",   0.0},
+    {"Bassman",   "4x10",  -6.9},
+    {"Marshall",  "4x12",  -6.0},
+    {"AC-30",     "2x12",  -6.0},
+    {"Princeton", "1x12",   9.4},
+    {"A2",        "1x12", -17.2},
+};
+
+const std::pair<const char*, float> clean_slate[] = {
+    {"cab.Level", 1.0},
+    {"cab.bass", 0.0},
+    {"cab.treble", 0.0},
+    {"amp.fuzz", 0.0},
+    {"amp.out_amp", 0.0},
+    {"amp.wet_dry", 0.0},
+    {"noise_gate.threshold", 0.017},
+};
+
+const CabinetModel& current_cabinet(gx_engine::GxMachineBase& machine) {
+    const int index = machine.get_parameter_value<int>("cab.select");
+    const std::string id = machine.get_parameter("cab.select").getValueNames()[index].value_id;
+    for (const CabinetModel& model : cabinet_models) {
+        if (id == model.id) {
+            return model;
+        }
+    }
+    return cabinet_models[0];
+}
+
+void switch_off_effects(gx_engine::GxMachineBase& machine) {
+    for (PluginType type : {PLUGIN_TYPE_MONO, PLUGIN_TYPE_STEREO}) {
+        const std::vector<std::string> units = machine.get_rack_unit_order(type);
+        for (const std::string& unit : units) {
+            const gx_engine::Plugin *plugin = machine.pluginlist_lookup_plugin(unit);
+            if (unit != "ampstack") {
+                machine.set_parameter_value(plugin->id_on_off(), false);
+            }
+        }
+    }
+    for (const auto& module : replacements) {
+        if (machine.parameter_hasId(module.second)) {
+            machine.set_parameter_value(module.second, false);
+        }
+    }
+}
 
 void select(gx_engine::GxMachineBase& machine, const char *id, const std::string& value) {
     const value_pair *names = machine.get_parameter(id).getValueNames();
@@ -77,11 +123,11 @@ const std::vector<AmpDesign> amp_designs = {
     {"clean", "Crystal Clean", "6V6", "Twin Reverb", "Twin",
      -2, 0.00, 0, 0.50, 0.50, 0.60, 1.0, 2.3, false, dark_ink, {0.2, 0.45, 1.0}},
     {"blues", "Vintage Blues", "pre 12AT7/ master 6V6", "Bassman", "Bassman",
-     -4, 0.25, 30, 0.55, 0.60, 0.55, 1.0, -10.1, false, dark_ink, {1.0, 0.55, 0.05}},
+     -4, 0.25, 30, 0.55, 0.60, 0.55, 1.0, -3.2, false, dark_ink, {1.0, 0.55, 0.05}},
     {"rock", "Classic Rock", "pre 12ax7/ master 6V6", "JCM-800", "Marshall",
-     -8, 0.35, 60, 0.50, 0.65, 0.60, 1.5, -17.4, false, dark_ink, {1.0, 0.12, 0.06}},
+     -8, 0.35, 60, 0.50, 0.65, 0.60, 1.5, -11.4, false, dark_ink, {1.0, 0.12, 0.06}},
     {"metal", "Modern Metal", "pre 12ax7/ push-pull 6V6", "Mesa Boogie", "4x12",
-     4, 0.55, 100, 0.35, 0.55, 0.70, 3.0, -17.4, true, light_ink, {1.0, 0.12, 0.06}},
+     4, 0.55, 100, 0.35, 0.55, 0.70, 3.0, -12.7, true, light_ink, {1.0, 0.12, 0.06}},
 };
 
 std::string head_artwork(const AmpDesign& design) {
@@ -94,15 +140,11 @@ std::string front_artwork(gx_engine::GxMachineBase& machine) {
 }
 
 std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
-    const int index = machine.get_parameter_value<int>("cab.select");
-    const std::string model = machine.get_parameter("cab.select").getValueNames()[index].value_id;
-    std::string layout = "4x12";
-    for (const auto& entry : speaker_layouts) {
-        if (model == entry.first) {
-            layout = entry.second;
-        }
-    }
-    return "studio_speakers_" + layout + ".png";
+    return std::string("studio_speakers_") + current_cabinet(machine).speakers + ".png";
+}
+
+void match_cabinet_level(gx_engine::GxMachineBase& machine) {
+    machine.set_parameter_value("cabinettrim.level", current_cabinet(machine).trim);
 }
 
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine) {
@@ -111,6 +153,10 @@ const AmpDesign& current_design(gx_engine::GxMachineBase& machine) {
 
 void apply_design(gx_engine::GxMachineBase& machine, int index) {
     const AmpDesign& design = amp_designs.at(index);
+    switch_off_effects(machine);
+    for (const auto& setting : clean_slate) {
+        machine.set_parameter_value(setting.first, setting.second);
+    }
     select(machine, "tube.select", design.tubes);
     select(machine, "amp.tonestack.select", design.tonestack);
     select(machine, "cab.select", design.cabinet);
@@ -128,11 +174,6 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
-    for (const Replacement& module : replacements) {
-        if (machine.parameter_hasId(module.switch_id)) {
-            machine.set_parameter_value(module.switch_id, false);
-        }
-    }
     machine.set_parameter_value("amp.tonestack.on_off", true);
     machine.set_parameter_value("con.on_off", true);
     machine.set_parameter_value("cab.on_off", true);
@@ -143,10 +184,10 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
 
 std::string active_replacements(gx_engine::GxMachineBase& machine) {
     std::string names;
-    for (const Replacement& module : replacements) {
-        if (machine.parameter_hasId(module.switch_id) &&
-            machine.get_parameter_value<bool>(module.switch_id)) {
-            names += (names.empty() ? "" : ", ") + std::string(module.name);
+    for (const auto& module : replacements) {
+        if (machine.parameter_hasId(module.second) &&
+            machine.get_parameter_value<bool>(module.second)) {
+            names += (names.empty() ? "" : ", ") + std::string(module.first);
         }
     }
     return names;
