@@ -26,6 +26,13 @@ enum GxKnobName {
   GX_KNOB_POST,
   GX_KNOB_RESONANCE,
   GX_KNOB_HG_PRESENCE,
+  //of the pedals, three each
+  GX_KNOB_OD_DRIVE,
+  GX_KNOB_OD_LEVEL,
+  GX_KNOB_OD_TONE,
+  GX_KNOB_DIST_DRIVE,
+  GX_KNOB_DIST_LEVEL,
+  GX_KNOB_DIST_HIGH,
   //of the top bar
   GX_KNOB_INPUT,
   GX_KNOB_GATE,

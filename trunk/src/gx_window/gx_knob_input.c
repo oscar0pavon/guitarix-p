@@ -48,7 +48,8 @@ static void press(const GxWindowHost *host) {
   if (gx_top_bar_click(host, mouse.x, mouse.y) ||
       gx_file_list_click(host, mouse.x, mouse.y) ||
       gx_options_click(host, mouse.x, mouse.y) ||
-      gx_faceplate_click(host, mouse.x, mouse.y))
+      gx_faceplate_click(host, mouse.x, mouse.y) ||
+      gx_amp_scene_pedal_click(host, mouse.x, mouse.y))
     return;
 
   int view = gx_view_button_at(mouse.x, mouse.y);

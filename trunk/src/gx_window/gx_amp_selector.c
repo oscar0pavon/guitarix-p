@@ -239,12 +239,17 @@ void gx_circle(bool lit, float x, float y, float radius) {
   ring(lit ? white : faded, x, y, radius, LINE * unit());
 }
 
-void gx_cover(float x, float y, float radius) {
-  static const PColor off = {0.03f, 0.008f, 0.008f};
+void gx_dot(const float *rgb, float x, float y, float radius) {
+  PColor color = {rgb[0], rgb[1], rgb[2]};
   for (float row = -radius; row < radius; row++) {
     float half = sqrtf(radius * radius - row * row);
-    pfonts_vulkan_draw_rect(off, x - half, y + row, 2 * half, 1);
+    pfonts_vulkan_draw_rect(color, x - half, y + row, 2 * half, 1);
   }
+}
+
+void gx_cover(float x, float y, float radius) {
+  static const float off[3] = {0.03f, 0.008f, 0.008f};
+  gx_dot(off, x, y, radius);
 }
 
 int gx_amp_selector_at(float x, float y) {

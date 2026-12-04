@@ -1,6 +1,7 @@
 #ifndef GX_AMP_SCENE_H
 #define GX_AMP_SCENE_H
 
+#include "gx_window.h"
 #include <stdbool.h>
 
 /* The amp in 3D. Call after the renderer is up: it loads the models from
@@ -24,6 +25,9 @@ bool gx_amp_scene_knob_enabled(int knob);
 
 /* Where a point of the models is in the window. */
 void gx_amp_scene_point(const float *world, float *out);
+
+/* Takes clicks on the footswitches. */
+bool gx_amp_scene_pedal_click(const GxWindowHost *host, float x, float y);
 
 /* Moves a knob ahead of the host's answer. */
 void gx_amp_scene_turn_knob(int knob, float position);

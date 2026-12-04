@@ -44,6 +44,12 @@ const Binding bindings[GX_KNOB_COUNT] = {
     {"highgain.post",        nullptr,                0.3},
     {"highgain.resonance",   nullptr,                0.5},
     {"highgain.presence",    nullptr,                0.9},
+    {"ts9sim.drive",            "ts9sim.on_off",        0.35},
+    {"ts9sim.level",            "ts9sim.on_off",        -6.0},
+    {"ts9sim.tone",             "ts9sim.on_off",        400},
+    {"gx_distortion.drive",     "gx_distortion.on_off", 0.6},
+    {"gx_distortion.gain",      "gx_distortion.on_off", 2.0},
+    {"gx_distortion.high_gain", "gx_distortion.on_off", 10},
     {"gain.gain",            "gain.on_off",          0.0},
     {"noise_gate.threshold", "noise_gate.on_off",    0.017},
     {"amp.out_master",       nullptr,                0.0},
@@ -118,7 +124,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
             sigc::hide(sigc::bind(sigc::mem_fun(*this, &PengineWindow::show), knob)));
         show(knob);
     }
-    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "gain.on_off", "noise_gate.on_off"}) {
+    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "gain.on_off", "noise_gate.on_off",
+                           "ts9sim.on_off", "gx_distortion.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &PengineWindow::enable_knobs)));
     }

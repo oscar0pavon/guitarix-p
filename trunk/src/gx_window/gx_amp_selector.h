@@ -15,7 +15,9 @@ void gx_rect(bool lit, float x, float y, float width, float height);
 void gx_outline(float x, float y, float width, float height);
 //dimmed when not lit
 void gx_circle(bool lit, float x, float y, float radius);
-//a filled dark circle
+//a filled circle
+void gx_dot(const float *rgb, float x, float y, float radius);
+//a dark one, over a lamp that is off
 void gx_cover(float x, float y, float radius);
 
 //text drawn from x, in the middle of a row, cut to the width it has

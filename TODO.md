@@ -30,6 +30,8 @@ In this order:
 - [x] Bright switch of Crystal Clean, power switch on the lamp
 - [x] Floating Amp and Cab panels: tubes, voicing, mode, cabinet on/off and color
 - [x] Load NAM captures and cabinet impulses from a file list
+- [x] Overdrive and Distortion pedals in the gig view
+- [ ] Cables and a floor under the stack and pedals
 - [ ] NAM head color
 - [ ] Close the file list with Esc
 - [x] Knob labels and scale dots
@@ -49,7 +51,7 @@ The classic window stays. In this order:
 3. [x] Input, gate, meters and mute
 4. [x] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
 5. [x] File list drawn with pfonts, then NAM captures and cabinet impulses
-6. [ ] Pedals
+6. [x] Pedals
 7. [ ] Pengine window by default, closing it quits, startup errors visible, delete the studio window
 
 ## Pedal board

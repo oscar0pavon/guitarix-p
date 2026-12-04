@@ -53,12 +53,12 @@ static const struct Framing {
   float selector_room, lift;
 } framings[GX_VIEWS] = {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.02f},
-    [GX_VIEW_GIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
+    [GX_VIEW_GIG] = {22.0f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
 };
 
 //the middle of the gig, which the shadows cover
 static vec3 gig_centre = {4.8f, -0.4f, -6.45f};
-#define AMP_RADIUS 8.8f
+#define AMP_RADIUS 11.5f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -99,6 +99,20 @@ static PShadowMap shadow;
 //what the camera sees, for the ambient occlusion
 static PShadowMap view_depth;
 static PModel cab_models[GX_CAB_SHAPES];
+//a pedal is loaded and turned as a head is
+enum { PEDALS = 2 };
+static Amp pedals[PEDALS];
+static const struct {
+  const char *key;
+  const char *name;
+} pedal_kinds[PEDALS] = {{"pedal_od", "OVERDRIVE"},
+                         {"pedal_dist", "DISTORTION"}};
+//from the first knob of a pedal, as PEDAL_KNOBS and build_pedal() place them
+static const float footswitch[3] = {0.52f, -0.34f, -2.6f};
+static const float pedal_lamp[3] = {1.13f, -0.08f, -2.6f};
+static const float pedal_title[3] = {0.52f, 0, -3.38f};
+#define FOOTSWITCH_RADIUS 0.4f
+#define PEDAL_LAMP_RADIUS 0.09f
 static PModel covers[GX_CAB_SHAPES][GX_CAB_COLORS];
 static atomic_int cab_color;
 
@@ -119,6 +133,7 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "gain",   "bass",   "mid",       "treble",      "master",
     "presence", "depth", "output",   "low",         "hg_mid",
     "high",   "post",   "resonance", "hg_presence",
+    "od_drive", "od_level", "od_tone", "dist_drive", "dist_level", "dist_high",
     //flat ones, not found in a layout
     "",       "",       ""};
 
@@ -169,6 +184,8 @@ float gx_amp_scene_knob_value(int knob) { return atomic_load(&values[knob]); }
 bool gx_amp_scene_knob_enabled(int knob) {
   return atomic_load(&enabled[knob]);
 }
+
+static int shown_units(Amp *units[]);
 
 static bool is_enabled(const Knob *knob) {
   return knob->name < 0 || atomic_load(&enabled[knob->name]);
@@ -326,7 +343,10 @@ int gx_amp_scene_knob_at(float x, float y) {
   camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  const Amp *amp = current_amp();
+  Amp *units[1 + PEDALS];
+  int count = shown_units(units);
+  for (int unit = 0; unit < count; unit++) {
+  const Amp *amp = units[unit];
   for (int i = 0; i < amp->knob_count; i++) {
     const Knob *knob = &amp->knobs[i];
     if (knob->name < 0)
@@ -342,6 +362,7 @@ int gx_amp_scene_knob_at(float x, float y) {
     if (glm_vec2_distance((vec2){x, y}, centre) <=
         glm_vec2_distance(edge, centre))
       return knob->name;
+  }
   }
   return gx_top_bar_knob_at(x, y);
 }
@@ -366,35 +387,46 @@ static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
   pe_vk_draw_model(&draw);
 }
 
-static void draw_labels(PRenderTarget *target, const Amp *amp,
-                        mat4 view_projection,
+static void draw_pedal_faces(void);
+
+static void draw_labels(PRenderTarget *target, mat4 view_projection,
                         VkCommandBuffer command, uint32_t image_index) {
   vec3 dark_ink = {0.006f, 0.005f, 0.004f}, faded_dark = {0.09f, 0.065f, 0.025f};
   vec3 light_ink = {0.8f, 0.76f, 0.69f}, faded_light = {0.14f, 0.14f, 0.15f};
-  bool light = gx_amp_has_dark_plate(atomic_load(&shown_amp));
+  bool dark_plate = gx_amp_has_dark_plate(atomic_load(&shown_amp));
+  vec3 faded_paint = {0.36f, 0.34f, 0.3f};
   int turning = gx_knob_input_turning();
   pe_text_begin(command, target, image_index);
   PFontsFont *flat_font = pfonts_use_font(name_font);
-  for (int i = 0; i < amp->knob_count; i++) {
-    vec3 anchor;
-    glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
-    vec2 point;
-    window_point(view_projection, anchor, point);
+  Amp *units[1 + PEDALS];
+  int count = shown_units(units);
+  for (int unit = 0; unit < count; unit++) {
+    const Amp *amp = units[unit];
+    //pedals are painted dark
+    bool light = unit > 0 || dark_plate;
+    for (int i = 0; i < amp->knob_count; i++) {
+      vec3 anchor;
+      glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
+      vec2 point;
+      window_point(view_projection, anchor, point);
 
-    const Knob *knob = &amp->knobs[i];
-    char value[16];
-    const char *text = knob->label;
-    if (knob->name >= 0 && knob->name == turning) {
-      snprintf(value, sizeof(value), "%.2f", atomic_load(&values[turning]));
-      text = value;
+      const Knob *knob = &amp->knobs[i];
+      char value[16];
+      const char *text = knob->label;
+      if (knob->name >= 0 && knob->name == turning) {
+        snprintf(value, sizeof(value), "%.2f", atomic_load(&values[turning]));
+        text = value;
+      }
+      float *ink = is_enabled(knob) ? (light ? light_ink : dark_ink)
+                                    : (unit > 0 ? faded_paint
+                                      : light ? faded_light : faded_dark);
+      pe_text_draw(text, ink,
+                   point[0] - pe_text_width(text) / 2, point[1]);
     }
-    float *ink = is_enabled(knob) ? (light ? light_ink : dark_ink)
-                                  : (light ? faded_light : faded_dark);
-    pe_text_draw(text, ink,
-                 point[0] - pe_text_width(text) / 2, point[1]);
   }
-  gx_faceplate_draw(light ? light_ink : dark_ink,
-                    light ? faded_light : faded_dark);
+  draw_pedal_faces();
+  gx_faceplate_draw(dark_plate ? light_ink : dark_ink,
+                    dark_plate ? faded_light : faded_dark);
   pfonts_use_font(flat_font);
   gx_options_draw();
   gx_file_list_draw();
@@ -444,45 +476,113 @@ void gx_amp_scene_update(void) {
   pfonts_use_font(flat_font);
 }
 
+//the head, and in the gig view the pedals beside the stack
+static int shown_units(Amp *units[]) {
+  units[0] = current_amp();
+  if (gx_view() != GX_VIEW_GIG)
+    return 1;
+  for (int i = 0; i < PEDALS; i++)
+    units[1 + i] = &pedals[i];
+  return 1 + PEDALS;
+}
+
+static void draw_unit(Amp *unit, mat4 view, mat4 projection,
+                      VkCommandBuffer command, uint32_t image_index) {
+  mat4 matrix;
+  glm_mat4_identity(matrix);
+  draw_model(&unit->head, matrix, view, projection, &lights, command,
+             image_index);
+  for (int i = 0; i < unit->knob_count; i++) {
+    Knob *knob = &unit->knobs[i];
+    knob_matrix(knob, matrix);
+    draw_model(&knob->model, matrix, view, projection,
+               is_enabled(knob) ? &lights : &dim_lights, command, image_index);
+  }
+}
+
+//a place on a pedal in the window, and how big a radius of it is there
+static float pedal_place(int pedal, const float *offset, float radius,
+                         float *centre) {
+  float world[3], side[3], edge[2];
+  glm_vec3_add(pedals[pedal].knobs[0].position, (float *)offset, world);
+  glm_vec3_add(world, (vec3){radius, 0, 0}, side);
+  gx_amp_scene_point(world, centre);
+  gx_amp_scene_point(side, edge);
+  return edge[0] - centre[0];
+}
+
+//the lamp and the name, with the name font in use
+static void draw_pedal_faces(void) {
+  static const float lit[3] = {1.0f, 0.05f, 0.02f};
+  static const float unlit[3] = {0.03f, 0.008f, 0.008f};
+  vec3 ink = {0.8f, 0.76f, 0.69f};
+  if (gx_view() != GX_VIEW_GIG)
+    return;
+
+  for (int i = 0; i < PEDALS; i++) {
+    float centre[2];
+    float radius = pedal_place(i, pedal_lamp, PEDAL_LAMP_RADIUS, centre);
+    bool on = is_enabled(&pedals[i].knobs[0]);
+    gx_dot(on ? lit : unlit, centre[0], centre[1], radius);
+    pedal_place(i, pedal_title, 0, centre);
+    pe_text_draw(pedal_kinds[i].name, ink,
+                 centre[0] - pe_text_width(pedal_kinds[i].name) / 2, centre[1]);
+  }
+}
+
+bool gx_amp_scene_pedal_click(const GxWindowHost *host, float x, float y) {
+  if (gx_view() != GX_VIEW_GIG)
+    return false;
+
+  for (int i = 0; i < PEDALS; i++) {
+    float centre[2];
+    float radius = pedal_place(i, footswitch, FOOTSWITCH_RADIUS, centre);
+    if (glm_vec2_distance((vec2){x, y}, centre) <= radius) {
+      host->toggle(host->context, pedals[i].knobs[0].name);
+      return true;
+    }
+  }
+  return false;
+}
+
 static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
                      uint32_t image_index) {
   mat4 view, projection, matrix;
   camera_matrices(target->extent.width, target->extent.height, view,
                   projection);
 
-  Amp *amp = current_amp();
   glm_mat4_identity(matrix);
-  draw_model(&amp->head, matrix, view, projection, &lights, *command,
-             image_index);
   PModel *cab[2];
   for (int i = current_cab(cab) - 1; i >= 0; i--)
     draw_model(cab[i], matrix, view, projection, &lights, *command,
                image_index);
-  for (int i = 0; i < amp->knob_count; i++) {
-    Knob *knob = &amp->knobs[i];
-    knob_matrix(knob, matrix);
-    draw_model(&knob->model, matrix, view, projection,
-               is_enabled(knob) ? &lights : &dim_lights, *command, image_index);
-  }
+  Amp *units[1 + PEDALS];
+  int count = shown_units(units);
+  for (int i = 0; i < count; i++)
+    draw_unit(units[i], view, projection, *command, image_index);
 
   mat4 view_projection;
   glm_mat4_mul(projection, view, view_projection);
-  draw_labels(target, amp, view_projection, *command, image_index);
+  draw_labels(target, view_projection, *command, image_index);
 }
 
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
-  Amp *amp = current_amp();
+  Amp *units[1 + PEDALS];
+  int count = shown_units(units);
   PModel *cab[2];
   mat4 matrix;
 
   pe_shadow_map_begin(map, command);
   glm_mat4_identity(matrix);
-  pe_shadow_map_draw(map, command, &amp->head, matrix);
   for (int i = current_cab(cab) - 1; i >= 0; i--)
     pe_shadow_map_draw(map, command, cab[i], matrix);
-  for (int i = 0; i < amp->knob_count; i++) {
-    knob_matrix(&amp->knobs[i], matrix);
-    pe_shadow_map_draw(map, command, &amp->knobs[i].model, matrix);
+  for (int unit = 0; unit < count; unit++) {
+    glm_mat4_identity(matrix);
+    pe_shadow_map_draw(map, command, &units[unit]->head, matrix);
+    for (int i = 0; i < units[unit]->knob_count; i++) {
+      knob_matrix(&units[unit]->knobs[i], matrix);
+      pe_shadow_map_draw(map, command, &units[unit]->knobs[i].model, matrix);
+    }
   }
   pe_shadow_map_end(command);
 }
@@ -546,6 +646,9 @@ bool gx_amp_scene_load(const char *art_directory) {
 
   for (int i = 0; i < GX_AMP_COUNT; i++)
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
+      return false;
+  for (int i = 0; i < PEDALS; i++)
+    if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)
     if (!load_cabinet(i, art_directory))

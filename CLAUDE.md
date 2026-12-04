@@ -32,6 +32,7 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - A model of a single material has no parts in pengine and `load_model` rejects it; the window then draws nothing and says which file on stderr.
 - `gx_file_list.c` is the file browser. The window only shows names; the host lists the folder and loads what `pick` names. NAM loads on a timer, so `check_capture` looks at `nam.loadfile` later.
 - `gx_window_show_cab(GX_CAB_COUNT)` means an impulse is the cabinet: a 4x12 with no icon selected.
+- The pedals are loaded as amps are (`studio3d_pedal_<key>.layout`), drawn in the gig view. `PEDALS` in the export script and `pedal_kinds` in `gx_amp_scene.c` follow `gx_pedal_board.cpp`; footswitch and lamp are offsets from the first knob, and a footswitch toggles that knob's module.
 - Two views, `GxView`: the head alone and the gig. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet row only exists in the gig view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.

@@ -265,6 +265,43 @@ def export_cabinet(path, shape, covering=None):
     export(path)
 
 
+#the pedals stand beside the stack: name, knobs as in gx_pedal_board.cpp
+PEDALS = {
+    "od": (("od_drive", "DRIVE"), ("od_level", "LEVEL"), ("od_tone", "TONE")),
+    "dist": (("dist_drive", "DIST"), ("dist_level", "LEVEL"), ("dist_high", "HIGH")),
+}
+#the places of the knobs on a pedal, in its own canvas, and the face they sit on
+PEDAL_KNOBS, PEDAL_FACE, PEDAL_KNOB_RADIUS = ((55, 85), (135, 85), (95, 180)), 20, 24
+#gx_pedals.c finds the footswitch and the lamp from the first knob
+PEDAL_X, PEDAL_Y, PEDAL_SCALE, PEDAL_GAP = 1040, 600, 1.3, 20
+
+
+def pedal_point(index, x, y):
+    left = PEDAL_X + index * (190 * PEDAL_SCALE + PEDAL_GAP)
+    return left + x * PEDAL_SCALE, PEDAL_Y + y * PEDAL_SCALE
+
+
+def export_pedal(output, index, key):
+    empty_scene()
+    art.build_pedal(art.PEDALS[key])
+    corner = mathutils.Vector(art.at(0, 0, 0))
+    place = (mathutils.Matrix.Translation(mathutils.Vector(art.at(*pedal_point(index, 0, 0), 0)))
+             @ mathutils.Matrix.Scale(PEDAL_SCALE, 4) @ mathutils.Matrix.Translation(-corner))
+    bpy.context.view_layer.update()
+    for obj in bpy.context.scene.objects:
+        obj.matrix_world = place @ obj.matrix_world
+    flatten_colors()
+    export(os.path.join(output, f"studio3d_pedal_{key}.glb"))
+
+    with open(os.path.join(output, f"studio3d_pedal_{key}.layout"), "w") as layout:
+        layout.write(f"studio3d_pedal_{key}.glb studio3d_knob_metal.glb\n")
+        scale = PEDAL_KNOB_RADIUS * PEDAL_SCALE / art.KNOB_RADIUS
+        for (name, label), place_on in zip(PEDALS[key], PEDAL_KNOBS):
+            x, y = pedal_point(index, *place_on)
+            layout.write(f"{name} {label} {x * art.UNIT:.4f} {-PEDAL_FACE * PEDAL_SCALE * art.UNIT:.4f} "
+                         f"{-y * art.UNIT:.4f} {scale:.4f}\n")
+
+
 def write_panorama(path):
     """A dim studio with one soft lamp in front, up and to the left, as a Radiance file."""
     u = (np.arange(PANORAMA_W) + 0.5) / PANORAMA_W
@@ -298,6 +335,8 @@ def main():
         colors = [CABINETS[shape][2], *(art.NAM_COLORS[key] for key in CAB_COLORS)]
         for index, color in enumerate(colors):
             export_cabinet(os.path.join(output, f"studio3d_cover_{shape}_{index}.glb"), shape, color)
+    for index, key in enumerate(PEDALS):
+        export_pedal(output, index, key)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
 
 
