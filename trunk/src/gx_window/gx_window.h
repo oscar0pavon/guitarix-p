@@ -84,11 +84,17 @@ typedef struct GxWindowHost {
   //the switches on the faceplate
   void (*power)(void *context);
   void (*bright)(void *context);
+  //open the classic window
+  void (*classic)(void *context);
 } GxWindowHost;
+
+//whether there is a Wayland display with a seat. pengine crashes or hangs
+//without them
+bool gx_window_available(void);
 
 /* Opens the window and returns once it is closed. art_directory holds the
  * exported models. */
-void gx_window_run(const char *art_directory, GxWindowHost host);
+bool gx_window_run(const char *art_directory, GxWindowHost host);
 
 /* All are safe to call from any thread. value is what a turned knob reads, and a
  * disabled one is drawn dimmed. */

@@ -25,9 +25,6 @@ namespace gx_studio {
 
 namespace {
 
-const Color dark_ink = {0.07, 0.05, 0.02};
-const Color light_ink = {0.91, 0.89, 0.85};
-
 const std::pair<const char*, const char*> replacements[] = {
     {"NAM",              "nam.on_off"},
     {"NAM",              "snam.on_off"},
@@ -41,23 +38,22 @@ const std::pair<const char*, const char*> replacements[] = {
 
 struct CabinetModel {
     const char *id;
-    const char *speakers;
     float trim;
 };
 
 const CabinetModel cabinet_models[] = {
-    {"4x12",      "4x12",  -4.7},
-    {"2x12",      "2x12",  -5.2},
-    {"1x12",      "1x12",   0.4},
-    {"4x10",      "4x10",  -0.5},
-    {"2x10",      "2x10",   1.2},
-    {"HighGain",  "4x12",  -7.8},
-    {"Twin",      "2x12",   0.0},
-    {"Bassman",   "4x10",  -6.9},
-    {"Marshall",  "4x12",  -6.0},
-    {"AC-30",     "2x12",  -6.0},
-    {"Princeton", "1x12",   9.4},
-    {"A2",        "1x12", -17.2},
+    {"4x12",  -4.7},
+    {"2x12",  -5.2},
+    {"1x12",   0.4},
+    {"4x10",  -0.5},
+    {"2x10",   1.2},
+    {"HighGain",  -7.8},
+    {"Twin",   0.0},
+    {"Bassman",  -6.9},
+    {"Marshall",  -6.0},
+    {"AC-30",  -6.0},
+    {"Princeton",   9.4},
+    {"A2", -17.2},
 };
 
 const std::pair<const char*, float> clean_slate[] = {
@@ -150,9 +146,7 @@ float unit_energy_gain(SndfileHandle file) {
 } // namespace
 
 const char *const amp_design_id = "ui.studio_amp";
-const char *const cabinet_color_id = "ui.studio_cabinet_color";
 const char *const studio_gain_id = "ui.studio_gain";
-const char *const nam_color_id = "ui.studio_nam_color";
 const char *const impulse_id = "ui.studio_impulse";
 const float impulse_trim = -8.6;
 const float thick_voicing_trim = 1.5;
@@ -173,71 +167,40 @@ float channel_trim(gx_engine::GxMachineBase& machine) {
     return machine.get_parameter_value<int>("highgain.voicing") ? thick_voicing_trim : 0;
 }
 
-int color_of(const AmpDesign& design) {
-    for (size_t i = 0; i < cabinet_colors.size(); ++i) {
-        if (std::string(cabinet_colors[i].key) == design.key) {
-            return i;
-        }
-    }
-    return cabinet_colors.size() - 1;
-}
-
 } // namespace
 
-const std::vector<CabinetColor> nam_colors = {
-    {"Black",  "nam_black"},
-    {"White",  "nam_white"},
-    {"Red",    "nam_red"},
-    {"Blue",   "nam_blue"},
-    {"Green",  "nam_green"},
-    {"Orange", "nam_orange"},
-};
 const char *const studio_output_id = "ui.studio_output";
-
-const std::vector<CabinetColor> cabinet_colors = {
-    {"Silver", "clean"},
-    {"Tweed", "blues"},
-    {"Cream", "rock"},
-    {"Red", "metal"},
-    {"Black", "rhythm"},
-};
 
 const std::vector<AmpDesign> amp_designs = {
     {"clean", "Crystal Clean", "6V6", "Twin Reverb", "Twin",
      {-10, 6}, {0.0, 0.2}, 0.5, 0, 0.50, 0.50, 0.60, 1.0,
      {false, 0.35}, {false, 0.5},
-     5.7, false, false, dark_ink, {0.2, 0.45, 1.0}},
+     5.7, false, false},
     {"blues", "Vintage Blues", "pre 12AT7/ master 6V6", "Bassman", "Bassman",
      {-20, -4}, {0.0, 0.5}, 0.5, 60, 0.55, 0.60, 0.55, 1.0,
      {true, 0.05}, {false, 0.5},
-     9.8, false, true, dark_ink, {1.0, 0.55, 0.05}},
+     9.8, false, true},
     {"rock", "Classic Rock", "pre 12ax7/ master 6V6", "JCM-800", "Marshall",
      {-6, 12}, {0.3, 0.9}, 0.5, 100, 0.50, 0.65, 0.60, 1.5,
      {false, 0.35}, {true, 0.68},
-     -40.9, false, true, dark_ink, {1.0, 0.12, 0.06}},
+     -40.9, false, true},
     {"metal", "Modern Metal", "pre 12ax7/ master 6V6", "Mesa Boogie", "4x12",
      {6, 20}, {0.6, 1.0}, 0.7, 100, 0.35, 0.55, 0.70, 3.0,
      {true, 0.2}, {true, 0.85},
-     -58.9, true, true, light_ink, {1.0, 0.12, 0.06}},
+     -58.9, true, true},
     {"nam", "NAM Capture", "noamp", "JCM-800", "4x12",
      {-12, 12}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.50, 1.0,
      {false, 0.35}, {false, 0.5},
-     0.0, false, true, light_ink, {0.9, 0.9, 0.95}, true},
+     0.0, false, true, true},
     {"metal", "High Gain", "noamp", "JCM-800", "4x12",
      {0.0, 1.0}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.90, 0.90,
      {false, 0.35}, {false, 0.5},
-     -1.4, true, true, light_ink, {1.0, 0.12, 0.06}, false, true},
+     -1.4, true, true, false, true},
     {"rhythm", "Combo Rhythm", "noamp", "JCM-800", "1x12",
      {0.0, 1.0}, {0.0, 0.0}, 0.4, 0, 0.50, 0.50, 0.60, 0.50,
      {false, 0.35}, {false, 0.5},
-     -1.4, false, true, dark_ink, {1.0, 0.55, 0.05}, false, true, true},
+     -1.4, false, true, false, true, true},
 };
-
-std::string head_artwork(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
-    const std::string key = design.capture ?
-        nam_colors.at(machine.get_parameter_value<int>(nam_color_id)).key : design.key;
-    return "studio_head_" + key + ".png";
-}
 
 void load_capture(gx_engine::GxMachineBase& machine, const std::string& path) {
     machine.set_parameter_value("nam.loadpath", std::string());
@@ -293,17 +256,6 @@ void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path) {
 std::string capture_name(gx_engine::GxMachineBase& machine) {
     const std::string path = machine.get_parameter_value<std::string>("nam.loadfile");
     return path.empty() || path == "None" ? "" : Glib::path_get_basename(path);
-}
-
-std::string front_artwork(gx_engine::GxMachineBase& machine) {
-    const CabinetColor& color = current_design(machine).capture ?
-        nam_colors.at(machine.get_parameter_value<int>(nam_color_id)) :
-        cabinet_colors.at(machine.get_parameter_value<int>(cabinet_color_id));
-    return std::string("studio_front_") + color.key + ".png";
-}
-
-std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
-    return std::string("studio_speakers_") + current_cabinet(machine).speakers + ".png";
 }
 
 bool takes_impulse(const AmpDesign& design) {
@@ -439,7 +391,6 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
         machine.set_parameter_value("nam.output", 0.0f);
         machine.set_parameter_value("nam.on_off", true);
     } else {
-        machine.set_parameter_value(cabinet_color_id, color_of(design));
     }
     if (design.high_gain) {
         select_high_gain(machine, design);

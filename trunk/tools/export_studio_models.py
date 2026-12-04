@@ -29,7 +29,7 @@ import mathutils
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import render_studio_art as art
+import studio_shapes as art
 
 KNOB_Y, PLATE_Z = 298, 45
 #first knob and the distance between knobs
@@ -265,7 +265,7 @@ def export_cabinet(path, shape, covering=None):
     export(path)
 
 
-#the pedals stand beside the stack: name, knobs as in gx_pedal_board.cpp
+#the pedals have a view of their own: name, knobs as in gx_pedal_board.cpp
 PEDALS = {
     "od": (("od_drive", "DRIVE"), ("od_level", "LEVEL"), ("od_tone", "TONE")),
     "dist": (("dist_drive", "DIST"), ("dist_level", "LEVEL"), ("dist_high", "HIGH")),
@@ -273,7 +273,8 @@ PEDALS = {
 #the places of the knobs on a pedal, in its own canvas, and the face they sit on
 PEDAL_KNOBS, PEDAL_FACE, PEDAL_KNOB_RADIUS = ((55, 85), (135, 85), (95, 180)), 20, 24
 #gx_pedals.c finds the footswitch and the lamp from the first knob
-PEDAL_X, PEDAL_Y, PEDAL_SCALE, PEDAL_GAP = 1040, 600, 1.3, 20
+#centred on the stack, which keeps them inside its shadow map
+PEDAL_X, PEDAL_Y, PEDAL_SCALE, PEDAL_GAP = 243, 398, 1.3, 20
 
 
 def pedal_point(index, x, y):

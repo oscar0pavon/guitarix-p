@@ -30,7 +30,7 @@ In this order:
 - [x] Bright switch of Crystal Clean, power switch on the lamp
 - [x] Floating Amp and Cab panels: tubes, voicing, mode, cabinet on/off and color
 - [x] Load NAM captures and cabinet impulses from a file list
-- [x] Overdrive and Distortion pedals in the gig view
+- [x] Overdrive and Distortion pedals in a view of their own
 - [ ] Cables and a floor under the stack and pedals
 - [ ] NAM head color
 - [ ] Close the file list with Esc
@@ -39,7 +39,6 @@ In this order:
 - [ ] Bake textures, compare with the studio window render
 - [ ] Interface to read and set parameters and read the meters
 - [ ] Draw only when something changes (it draws at 30 frames a second, 10 when idle)
-- [ ] Reopen after closing it
 - [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)
 - [ ] Free the models, lights and shadow map before pengine closes (validation reports them)
 - [ ] pway: skip the data device when the compositor has no seat
@@ -52,7 +51,7 @@ The classic window stays. In this order:
 4. [x] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
 5. [x] File list drawn with pfonts, then NAM captures and cabinet impulses
 6. [x] Pedals
-7. [ ] Pengine window by default, closing it quits, startup errors visible, delete the studio window
+7. [x] Pengine window by default, closing it quits, startup errors visible, delete the studio window
 
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
@@ -76,18 +75,18 @@ The classic window stays. In this order:
 
 ## Verify
 - [ ] Sound with the amp head knobs
-- [ ] Cabinet and Color lists in the studio window
 - [ ] Switching between several presets
 - [ ] Mute button silences the output
 - [ ] `./waf install` includes the artwork and the installed build starts
 
-## Studio window
+## Left from the studio window
+- [ ] NAM head color
 - [ ] Cabinet Level, Bass and Treble knobs
-- [ ] Keyboard shortcuts, including preset keys
+- [ ] Keyboard shortcuts
 - [ ] MIDI learn on the knobs
 - [ ] Tuner
-- [ ] Pages for pedals, EQ and effects
-- [ ] New screenshot for the README
+- [ ] Pages for EQ and effects
+- [ ] Report a missing Vulkan device instead of crashing
 
 ## Look
 - [ ] Different shapes and knob styles per amp

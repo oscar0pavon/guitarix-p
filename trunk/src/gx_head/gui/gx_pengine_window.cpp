@@ -199,8 +199,17 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
                                &PengineWindow::toggle, &PengineWindow::mute,
                                &PengineWindow::choose, &PengineWindow::pick,
                                &PengineWindow::power,
-                               &PengineWindow::bright};
-    thread = std::thread([art, host] { gx_window_run(art.c_str(), host); });
+                               &PengineWindow::bright, &PengineWindow::classic};
+    closing = false;
+    load_failed = false;
+    ended.connect(sigc::mem_fun(*this, &PengineWindow::on_ended));
+    classic_pressed.connect(classic_requested.make_slot());
+    thread = std::thread([this, art, host] {
+        load_failed = !gx_window_run(art.c_str(), host);
+        if (!closing) {
+            ended.emit();
+        }
+    });
 }
 
 PengineWindow::~PengineWindow() {
@@ -212,9 +221,22 @@ void PengineWindow::close() {
         machine.set_update_parameter(this, id, false);
     }
     if (thread.joinable()) {
+        closing = true;
         gx_window_close();
         thread.join();
     }
+}
+
+void PengineWindow::on_ended() {
+    if (load_failed) {
+        failed();
+    } else {
+        closed();
+    }
+}
+
+void PengineWindow::classic(void *context) {
+    static_cast<PengineWindow*>(context)->classic_pressed.emit();
 }
 
 void PengineWindow::turn(void *context, GxKnobName knob, float position) {
@@ -404,7 +426,7 @@ void PengineWindow::apply_option(int option, int step) {
     }
 }
 
-// as the studio window offers them for the current amp
+// what the current amp has to choose
 bool PengineWindow::show_options() {
     const gx_studio::AmpDesign& design = gx_studio::current_design(machine);
     std::vector<GxOption> options;
@@ -563,7 +585,7 @@ void PengineWindow::show(GxKnobName knob) {
     gx_window_show_knob(knob, (value - lower) / (p.getUpperAsFloat() - lower), value);
 }
 
-// as in the studio window: Gain needs a tube model, NAM or the High Gain amp
+// Gain needs a tube model, NAM or the High Gain amp
 bool PengineWindow::is_enabled(GxKnobName knob) const {
     if (knob == GX_KNOB_GAIN) {
         const gx_studio::AmpDesign& design = gx_studio::current_design(machine);

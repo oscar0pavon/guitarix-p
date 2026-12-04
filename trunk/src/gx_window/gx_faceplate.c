@@ -69,6 +69,8 @@ static bool hit(const float *world, float radius, float x, float y) {
 }
 
 bool gx_faceplate_click(const GxWindowHost *host, float x, float y) {
+  if (gx_view() == GX_VIEW_PEDALS)
+    return false;
   if (hit(lamp, SWITCH_RADIUS, x, y)) {
     host->power(host->context);
     return true;

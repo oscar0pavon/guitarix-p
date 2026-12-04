@@ -53,12 +53,13 @@ static const struct Framing {
   float selector_room, lift;
 } framings[GX_VIEWS] = {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.02f},
-    [GX_VIEW_GIG] = {22.0f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
+    [GX_VIEW_GIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
+    [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0},
 };
 
 //the middle of the gig, which the shadows cover
 static vec3 gig_centre = {4.8f, -0.4f, -6.45f};
-#define AMP_RADIUS 11.5f
+#define AMP_RADIUS 8.8f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -343,7 +344,7 @@ int gx_amp_scene_knob_at(float x, float y) {
   camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  Amp *units[1 + PEDALS];
+  Amp *units[PEDALS];
   int count = shown_units(units);
   for (int unit = 0; unit < count; unit++) {
   const Amp *amp = units[unit];
@@ -396,14 +397,15 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
   bool dark_plate = gx_amp_has_dark_plate(atomic_load(&shown_amp));
   vec3 faded_paint = {0.36f, 0.34f, 0.3f};
   int turning = gx_knob_input_turning();
+  bool on_pedals = gx_view() == GX_VIEW_PEDALS;
   pe_text_begin(command, target, image_index);
   PFontsFont *flat_font = pfonts_use_font(name_font);
-  Amp *units[1 + PEDALS];
+  Amp *units[PEDALS];
   int count = shown_units(units);
   for (int unit = 0; unit < count; unit++) {
     const Amp *amp = units[unit];
     //pedals are painted dark
-    bool light = unit > 0 || dark_plate;
+    bool light = on_pedals || dark_plate;
     for (int i = 0; i < amp->knob_count; i++) {
       vec3 anchor;
       glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
@@ -418,15 +420,16 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
         text = value;
       }
       float *ink = is_enabled(knob) ? (light ? light_ink : dark_ink)
-                                    : (unit > 0 ? faded_paint
+                                    : (on_pedals ? faded_paint
                                       : light ? faded_light : faded_dark);
       pe_text_draw(text, ink,
                    point[0] - pe_text_width(text) / 2, point[1]);
     }
   }
   draw_pedal_faces();
-  gx_faceplate_draw(dark_plate ? light_ink : dark_ink,
-                    dark_plate ? faded_light : faded_dark);
+  if (!on_pedals)
+    gx_faceplate_draw(dark_plate ? light_ink : dark_ink,
+                      dark_plate ? faded_light : faded_dark);
   pfonts_use_font(flat_font);
   gx_options_draw();
   gx_file_list_draw();
@@ -458,7 +461,9 @@ void gx_amp_scene_update(void) {
   glm_mat4_mul(projection, view, view_projection);
 
   vec3 top;
-  const Knob *first = &current_amp()->knobs[0];
+  Amp *units[PEDALS];
+  shown_units(units);
+  const Knob *first = &units[0]->knobs[0];
   glm_vec3_add((float *)first->position, (vec3){0, 0, LABEL_HEIGHT}, top);
   vec2 low, high;
   window_point(view_projection, first->position, low);
@@ -476,14 +481,15 @@ void gx_amp_scene_update(void) {
   pfonts_use_font(flat_font);
 }
 
-//the head, and in the gig view the pedals beside the stack
+//the head, or the pedals in their view
 static int shown_units(Amp *units[]) {
-  units[0] = current_amp();
-  if (gx_view() != GX_VIEW_GIG)
+  if (gx_view() != GX_VIEW_PEDALS) {
+    units[0] = current_amp();
     return 1;
+  }
   for (int i = 0; i < PEDALS; i++)
-    units[1 + i] = &pedals[i];
-  return 1 + PEDALS;
+    units[i] = &pedals[i];
+  return PEDALS;
 }
 
 static void draw_unit(Amp *unit, mat4 view, mat4 projection,
@@ -516,7 +522,7 @@ static void draw_pedal_faces(void) {
   static const float lit[3] = {1.0f, 0.05f, 0.02f};
   static const float unlit[3] = {0.03f, 0.008f, 0.008f};
   vec3 ink = {0.8f, 0.76f, 0.69f};
-  if (gx_view() != GX_VIEW_GIG)
+  if (gx_view() != GX_VIEW_PEDALS)
     return;
 
   for (int i = 0; i < PEDALS; i++) {
@@ -531,7 +537,7 @@ static void draw_pedal_faces(void) {
 }
 
 bool gx_amp_scene_pedal_click(const GxWindowHost *host, float x, float y) {
-  if (gx_view() != GX_VIEW_GIG)
+  if (gx_view() != GX_VIEW_PEDALS)
     return false;
 
   for (int i = 0; i < PEDALS; i++) {
@@ -556,7 +562,7 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   for (int i = current_cab(cab) - 1; i >= 0; i--)
     draw_model(cab[i], matrix, view, projection, &lights, *command,
                image_index);
-  Amp *units[1 + PEDALS];
+  Amp *units[PEDALS];
   int count = shown_units(units);
   for (int i = 0; i < count; i++)
     draw_unit(units[i], view, projection, *command, image_index);
@@ -567,7 +573,7 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
 }
 
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
-  Amp *units[1 + PEDALS];
+  Amp *units[PEDALS];
   int count = shown_units(units);
   PModel *cab[2];
   mat4 matrix;

@@ -1,3 +1,5 @@
+#include <string.h>
+#include <wayland-client.h>
 #include "gx_window.h"
 
 #include <stdatomic.h>
@@ -25,6 +27,7 @@ enum {
 #define BUSY_SECONDS 1.5
 
 static atomic_bool close_requested;
+static bool load_failed;
 static const char *art;
 static GxWindowHost host;
 
@@ -46,14 +49,14 @@ static void window_text(const char *text, int len) {
 
 static void window_init(void) {
   pe_input_text = &window_text;
-  gx_amp_scene_load(art);
+  load_failed = !gx_amp_scene_load(art);
 }
 
 //INFO pengine prefers mailbox presentation, which never waits for the screen,
 //so the sleeps are what keep the window from taking a core and the whole GPU
 //next to the audio
 static void window_update(void) {
-  if (atomic_load(&close_requested))
+  if (atomic_load(&close_requested) || load_failed)
     pe_terminate();
 
   gx_amp_scene_update();
@@ -91,7 +94,33 @@ static void window_input(void) {
   gx_knob_input(&host);
 }
 
-void gx_window_run(const char *art_directory, GxWindowHost window_host) {
+static void find_global(void *found, struct wl_registry *registry,
+                        uint32_t name, const char *interface,
+                        uint32_t version) {
+  if (strcmp(interface, wl_seat_interface.name) == 0)
+    *(bool *)found = true;
+}
+
+static void lose_global(void *found, struct wl_registry *registry,
+                        uint32_t name) {}
+
+bool gx_window_available(void) {
+  static const struct wl_registry_listener listener = {find_global,
+                                                       lose_global};
+  struct wl_display *display = wl_display_connect(NULL);
+  if (!display)
+    return false;
+
+  bool has_seat = false;
+  struct wl_registry *registry = wl_display_get_registry(display);
+  wl_registry_add_listener(registry, &listener, &has_seat);
+  wl_display_roundtrip(display);
+  wl_registry_destroy(registry);
+  wl_display_disconnect(display);
+  return has_seat;
+}
+
+bool gx_window_run(const char *art_directory, GxWindowHost window_host) {
   art = art_directory;
   host = window_host;
 
@@ -104,6 +133,7 @@ void gx_window_run(const char *art_directory, GxWindowHost window_host) {
   window.input = &window_input;
 
   pengine_run(&window);
+  return !load_failed;
 }
 
 void gx_window_close(void) {

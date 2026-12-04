@@ -8,7 +8,7 @@
 > Oscar Pavon, who does not write the code. Review and test it before you rely on it.
 > The original Guitarix code is the work of its own authors.
 
-![Studio window of this fork](documentation/studio-window.png)
+![Amp window of this fork](documentation/amp-window.png)
 
 Guitarix is a modular, virtual amplifier for Linux.
 With Guitarix you can choose different preamp and amp models
@@ -32,36 +32,32 @@ are influenced by some popular hardware units,
 for example the Tube Screamer is, not surprisingly, based off of the Ibanez Tube Screamer.
 Guitarix can also load up LADSPA and LV2 plugins to comply the effect chain.
 
-## Studio window (this fork)
+## Amp window (this fork)
 
-This fork opens a new window styled like a real amp stack, on the same audio engine.
+This fork opens a 3D amp stack in place of the usual window, on the same audio engine. It is drawn with Vulkan and needs
+a Wayland session.
 
-- Four amps built on guitarix's tube models, each with its own look and sound: Crystal Clean, Vintage Blues, Classic Rock
-  and Modern Metal. Choosing one sets the tubes, tone stack, cabinet, noise gate and knobs.
-- High Gain amp that distorts by itself, a new engine module (`highgain`) with Gain, Low, Mid, High, Post, Resonance and
-  Presence, and a Tight or Thick voicing. It follows the lead channel of a published high gain head schematic: six tube stages, tone stack, recovery stage
-  and a simplified power amp. It is an early version: it distorts less than a capture of the real amp, has only been judged by
-  measurement, and reuses the Modern Metal artwork. It is not affiliated with or endorsed by any amp maker.
-- Amp head with Gain, Drive, Bass, Middle, Treble, Presence and Master. The lamp switches the tone stack and presence on and off.
-- Choosing an amp starts from a clean sound: rack effects off and cabinet tone reset. Cabinet models play at matching levels.
-- Each amp has its own knob style and set of controls. Crystal Clean has a Bright switch.
-- Pedal board with Overdrive and Distortion left of the amp. Each amp switches on its usual pedals, which provide most of the distortion.
-- Guitarix's own tube models give little distortion at moderate settings, so Classic Rock and Modern Metal rely on the pedals. With them switched off these amps sound almost clean.
-- NAM Capture amp that loads your own `.nam` file, with six colors and a switch to turn the cabinet off. It can also load a cabinet impulse (`.wav`) in place of the guitarix cabinet. No captures or impulses are included.
-- Cabinet selector with the matching speaker layout, and a separate cabinet color.
-- Top bar with Input, Gate, preset selector, Mute and Output, with input and output level meters.
-- Choosing an amp switches off NAM, RTNeural and the mono convolver. The window shows them if a preset turns them on again.
+- Seven amps: Crystal Clean, Vintage Blues, Classic Rock and Modern Metal on guitarix's tube models, NAM Capture,
+  High Gain and Combo Rhythm. Choosing one sets its sound and starts from a clean one.
+- High Gain is a new engine module (`highgain`) following the lead channel of a published high gain head schematic. It is
+  an early version, has only been judged by measurement, and is not affiliated with or endorsed by any amp maker.
+- Head, full gig and pedal views. Twelve built-in cabinets, with a choice of color.
+- Overdrive and Distortion pedals.
+- **Gigs** save a whole sound under a name and replace presets.
+- NAM Capture loads your own `.nam` file, and the amps that take one a cabinet impulse (`.wav`). None are included.
+- Input, Gate and Output, level meters and Mute.
 - Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
-- Click a knob's name to switch its module on or off.
-- **Classic view** opens the original window with the rack and all other features.
+- **Classic** opens the original window with the rack and all other features.
 
-It is a work in progress, see [TODO.md](TODO.md). Session management (NSM), Live Play and hide-on-quit startup options open the classic window.
+It is a work in progress, see [TODO.md](TODO.md). Without Wayland, and with `--classic`, session management (NSM),
+Live Play or hide-on-quit, the classic window opens instead.
 
-To try it without installing, build as below and run from `trunk`:
+Building needs [pengine](https://github.com/oscar0pavon/pengine), built beside this repository, with its pway and pfonts
+libraries. To try it without installing, build and run from `trunk`:
 
     ./build/src/gx_head/guitarix -B src/gx_head/builder
 
-The artwork is rendered with Blender by `trunk/tools/render_studio_art.py`.
+The models are exported with Blender by `trunk/tools/export_studio_models.py`.
 
 ## Documentation
 [Standalone app](/documentation/standalone-app-overview.md)

@@ -1,7 +1,7 @@
 /*
  * Copyright (C) 2009, 2010 Hermann Meyer, James Warden, Andreas Degert
  * Copyright (C) 2011 Pete Shorthose
- * Modified 2026 by Oscar Pavon: opens the studio window.
+ * Modified 2026 by Oscar Pavon: opens the amp window.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -268,7 +268,8 @@ public:
  */
 
 class MainWindow;
-namespace gx_studio { class StudioWindow; class AmpFollower; }
+namespace gx_studio { class AmpFollower; }
+class PengineWindow;
 class RackContainer;
 class MiniRackBox;
 
@@ -844,7 +845,8 @@ private:
     UIManager uimanager;
     GxActions actions;
     std::unique_ptr<gx_studio::AmpFollower> amp_follower;
-    std::unique_ptr<gx_studio::StudioWindow> studio;
+    std::unique_ptr<PengineWindow> amp_window;
+    bool amp_window_open = false;
     PluginDict plugin_dict;
     int oldpos;
     int scrl_size_x;
@@ -888,7 +890,8 @@ private:
     void show_main_window();
     void show_classic_window();
     bool on_classic_delete();
-    bool on_studio_delete();
+    void on_amp_window_closed();
+    void on_amp_window_failed();
     void on_preset_action();
     void on_compress_all();
     void on_expand_all();

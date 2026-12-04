@@ -14,24 +14,17 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
-"""Renders the studio window artwork.
+"""The shapes export_studio_models.py builds the models from.
 
-blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|head|front|speakers|pedal]...
-
-Coordinates are those of the window canvas: x to the right, y downwards.
+Coordinates are in canvas units: x to the right, y downwards.
 """
 import math
-import os
-import sys
-import tempfile
 
 import bpy
 import numpy as np
 
-CANVAS_W, CANVAS_H = 1000, 780
 KNOB_CELL, KNOB_RADIUS, KNOB_FRAMES = 80, 30, 101
 START_ANGLE, SWEEP_ANGLE = 0.75 * math.pi, 1.5 * math.pi
-PIXELS_PER_UNIT = 2
 UNIT = 0.01
 
 
@@ -103,13 +96,6 @@ def cylinder(x, y, z1, z2, radius, mat, bevel=1, vertices=96):
     return obj
 
 
-def torus(x, y, z, major, minor, mat):
-    bpy.ops.mesh.primitive_torus_add(
-        major_radius=major * UNIT, minor_radius=minor * UNIT,
-        major_segments=96, minor_segments=24, location=at(x, y, z))
-    return finish(bpy.context.object, mat)
-
-
 def tube(points, radius, mat):
     curve = bpy.data.curves.new("tube", "CURVE")
     curve.dimensions = "3D"
@@ -143,51 +129,6 @@ def text(body, x, y, z, size, mat):
     return obj
 
 
-def sun(rotation, strength, angle):
-    light = bpy.data.lights.new("sun", "SUN")
-    light.energy = strength
-    light.angle = angle
-    obj = bpy.data.objects.new("sun", light)
-    obj.rotation_euler = rotation
-    bpy.context.collection.objects.link(obj)
-
-
-def new_scene(width, height, samples):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    scene = bpy.context.scene
-    scene.render.engine = "CYCLES"
-    scene.cycles.samples = samples
-    scene.cycles.use_denoising = True
-    scene.render.resolution_x = width * PIXELS_PER_UNIT
-    scene.render.resolution_y = height * PIXELS_PER_UNIT
-    scene.render.film_transparent = True
-    scene.render.image_settings.color_mode = "RGBA"
-    scene.view_settings.view_transform = "Standard"
-
-    camera = bpy.data.cameras.new("camera")
-    camera.type = "ORTHO"
-    camera.ortho_scale = max(width, height) * UNIT
-    obj = bpy.data.objects.new("camera", camera)
-    obj.location = at(width / 2, height / 2, 2000)
-    bpy.context.collection.objects.link(obj)
-    scene.camera = obj
-
-    world = bpy.data.worlds.new("world")
-    world.use_nodes = True
-    background = world.node_tree.nodes["Background"]
-    background.inputs["Color"].default_value = (0.8, 0.82, 0.85, 1)
-    background.inputs["Strength"].default_value = 0.35
-    scene.world = world
-    sun((math.radians(-48), math.radians(-28), 0), 3.0, math.radians(18))
-    sun((math.radians(20), math.radians(45), 0), 0.8, math.radians(40))
-    return scene
-
-
-def render(scene, path):
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
-
-
 def screw(x, y, z, chrome, dark):
     cylinder(x, y, z, z + 4, 6, chrome, bevel=2)
     box(x - 4, y - 1, x + 4, y + 1, z + 3, z + 4.3, dark, bevel=0)
@@ -218,18 +159,6 @@ def weave(x1, y1, x2, y2, z, pitch, mat_a, mat_b, thickness=0.2):
         tube([(x1, y, z + (index % 2)), (x2, y, z + (index % 2))], pitch * thickness, mat_a)
     for index, x in enumerate(np.arange(x1, x2, pitch)):
         tube([(x, y1, z + 1 - (index % 2)), (x, y2, z + 1 - (index % 2))], pitch * thickness, mat_b)
-
-
-def speaker(x, y, radius, paper, rubber, chrome, dark):
-    torus(x, y, -22, radius, 11, rubber)
-    for step in range(9):
-        torus(x, y, -26 - step * 3, radius * (0.9 - step * 0.07), radius * 0.04, paper)
-    bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=64, ring_count=32, radius=radius * 0.3 * UNIT, location=at(x, y, -52))
-    finish(bpy.context.object, chrome)
-    for corner in range(4):
-        a = math.pi / 4 + corner * math.pi / 2
-        screw(x + (radius + 14) * math.cos(a), y + (radius + 14) * math.sin(a), -20, chrome, dark)
 
 
 def hex_mesh(x1, y1, x2, y2, z, radius, mat):
@@ -352,37 +281,6 @@ def build_head(style):
     tube([(110, 298, 104), (106, 322, 112), (86, 362, 92), (45, 390, 62), (-30, 402, 50)], 7, rubber)
 
 
-def build_front(style):
-    m = materials(style)
-    cabinet_shell(20, 366, 980, 760, 30, (62, 408, 938, 718), m["covering"], m["piping"], m["chrome"], m["dark"])
-    cloth = m["thread"] if style["cloth"] is None else m["cloth"]
-    weave(62, 408, 938, 718, 0, 9, cloth, m["thread"], thickness=0.11)
-    text("Guitarix", 500, 739, 33, 30, m["chrome"])
-    for x in (110, 890):
-        box(x - 35, 756, x + 35, 776, -40, 10, m["rubber"], bevel=6)
-
-
-SPEAKERS = {
-    "1x12": (135, [(500, 563)]),
-    "2x10": (112, [(320, 563), (680, 563)]),
-    "2x12": (140, [(285, 563), (715, 563)]),
-    "4x10": (98, [(178, 563), (393, 563), (607, 563), (822, 563)]),
-    "4x12": (70, [(355, 485), (645, 485), (355, 641), (645, 641)]),
-}
-
-
-def build_speakers(layout):
-    radius, positions = SPEAKERS[layout]
-    chrome = material("chrome", (0.72, 0.72, 0.74), 0.3, 1.0)
-    dark = material("dark", (0.008, 0.008, 0.008), 0.7)
-    baffle = material("baffle", (0.012, 0.012, 0.013), 0.8)
-    paper = material("paper", (0.11, 0.095, 0.075), 0.65)
-    rubber = material("rubber", (0.05, 0.05, 0.05), 0.3)
-    box(55, 400, 945, 726, -90, -70, baffle)
-    for x, y in positions:
-        speaker(x, y, radius, paper, rubber, chrome, dark)
-
-
 KNOBS = {
     "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
     "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
@@ -426,52 +324,6 @@ def build_dot_knob(center, look):
     return parts
 
 
-def build_knob(key):
-    center = KNOB_CELL / 2
-    bpy.ops.mesh.primitive_plane_add(size=4 * KNOB_CELL * UNIT, location=at(center, center, 0))
-    bpy.context.object.is_shadow_catcher = True
-    parts = build_dot_knob(center, KNOBS[key]) if key in KNOBS else build_pointer_knob(center)
-
-    pivot = bpy.data.objects.new("pivot", None)
-    pivot.location = at(center, center, 0)
-    bpy.context.collection.objects.link(pivot)
-    bpy.context.view_layer.update()
-    for part in parts:
-        part.parent = pivot
-        part.matrix_parent_inverse = pivot.matrix_world.inverted()
-    return pivot
-
-
-def shadow_fade(size):
-    axis = (np.arange(size) + 0.5) / PIXELS_PER_UNIT - KNOB_CELL / 2
-    distance = np.hypot(*np.meshgrid(axis, axis))
-    edge = KNOB_CELL / 2
-    return np.clip((edge - distance) / (edge - KNOB_RADIUS - 1), 0, 1).astype(np.float32)
-
-
-def render_knob_strip(path, key):
-    scene = new_scene(KNOB_CELL, KNOB_CELL, 48)
-    pivot = build_knob(key)
-    size = KNOB_CELL * PIXELS_PER_UNIT
-    strip = np.zeros((size, size * KNOB_FRAMES, 4), dtype=np.float32)
-    with tempfile.TemporaryDirectory() as directory:
-        frame_path = os.path.join(directory, "frame.png")
-        for frame in range(KNOB_FRAMES):
-            pivot.rotation_euler.z = -(START_ANGLE + SWEEP_ANGLE * frame / (KNOB_FRAMES - 1))
-            render(scene, frame_path)
-            image = bpy.data.images.load(frame_path)
-            pixels = np.empty(size * size * 4, dtype=np.float32)
-            image.pixels.foreach_get(pixels)
-            strip[:, frame * size:(frame + 1) * size] = pixels.reshape(size, size, 4)
-            bpy.data.images.remove(image)
-    strip[:, :, 3] *= np.tile(shadow_fade(size), (1, KNOB_FRAMES))
-    result = bpy.data.images.new("strip", size * KNOB_FRAMES, size, alpha=True)
-    result.pixels.foreach_set(strip.ravel())
-    result.filepath_raw = path
-    result.file_format = "PNG"
-    result.save()
-
-
 PEDALS = {
     "od": (0.045, 0.16, 0.075),
     "dist": (0.17, 0.028, 0.022),
@@ -491,36 +343,3 @@ def build_pedal(color):
     cylinder(95, 285, 35, 46, 13, chrome, bevel=5)
     cylinder(142, 285, 18, 24, 8, chrome, bevel=2)
     cylinder(142, 285, 24, 26, 5, dark, bevel=1)
-
-
-def render_canvas(path, build, argument, size=(CANVAS_W, CANVAS_H)):
-    scene = new_scene(*size, 96)
-    build(argument)
-    render(scene, path)
-
-
-def main():
-    arguments = sys.argv[sys.argv.index("--") + 1:]
-    output = os.path.abspath(arguments[0])
-    parts = ["knob", "head", "front", "speakers", "pedal"]
-    wanted = [a for a in arguments[1:] if a in parts] or parts
-    only = [a for a in arguments[1:] if a not in parts]
-
-    def selected(keys):
-        return [key for key in keys if not only or key in only]
-
-    if "knob" in wanted:
-        for key in selected([*STYLES, "nam"]):
-            render_knob_strip(os.path.join(output, f"studio_knob_{key}.png"), key)
-    for part, build, variants in (("head", build_head, {**STYLES, **NAM_STYLES}), ("front", build_front, {**STYLES, **NAM_STYLES}),
-                                  ("speakers", build_speakers, {key: key for key in SPEAKERS})):
-        if part in wanted:
-            for key in selected(variants):
-                render_canvas(os.path.join(output, f"studio_{part}_{key}.png"), build, variants[key])
-    if "pedal" in wanted:
-        for key in selected(PEDALS):
-            render_canvas(os.path.join(output, f"studio_pedal_{key}.png"), build_pedal, PEDALS[key], (190, 380))
-
-
-if __name__ == "__main__":
-    main()

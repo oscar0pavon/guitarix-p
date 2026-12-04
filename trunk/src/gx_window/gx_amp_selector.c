@@ -253,6 +253,8 @@ void gx_cover(float x, float y, float radius) {
 }
 
 int gx_amp_selector_at(float x, float y) {
+  if (gx_view() == GX_VIEW_PEDALS)
+    return -1;
   return icon_at(x, y, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH,
                  top_of(head_bottom(), HEAD_HEIGHT), HEAD_HEIGHT);
 }
@@ -269,7 +271,7 @@ int gx_view_button_at(float x, float y) {
                  VIEW_HEIGHT);
 }
 
-//a head alone, and a head on its cabinet
+//a head alone, a head on its cabinet, and two pedals
 static void view_button(enum GxView shown) {
   float u = unit(), line = LINE * u;
   float x = left_of(shown, GX_VIEWS, VIEW_CELL, VIEW_WIDTH), y = VIEW_TOP * u;
@@ -278,6 +280,13 @@ static void view_button(enum GxView shown) {
   if (shown == GX_VIEW_HEAD) {
     outline(white, x, y + 10 * u, width, 20 * u, line);
     rect(white, x + 7 * u, y + 22 * u, width - 14 * u, line);
+  } else if (shown == GX_VIEW_PEDALS) {
+    for (int pedal = 0; pedal < 2; pedal++) {
+      float left = x + (3 + pedal * 22) * u;
+      outline(white, left, y + 4 * u, 17 * u, 34 * u, line);
+      ring(white, left + 8.5f * u, y + 29 * u, 4 * u, line);
+      rect(white, left + 4 * u, y + 11 * u, 9 * u, line);
+    }
   } else {
     outline(white, x, y, width, 12 * u, line);
     outline(white, x, y + 15 * u, width, 25 * u, line);
@@ -297,6 +306,9 @@ static void centred_text(const char *text, float centre, float baseline) {
 void gx_amp_selector_draw(int amp, int cab) {
   for (int i = 0; i < GX_VIEWS; i++)
     view_button(i);
+
+  if (gx_view() == GX_VIEW_PEDALS)
+    return;
 
   for (int i = 0; i < GX_AMP_COUNT; i++)
     head_icon(i, i == amp);

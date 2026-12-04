@@ -6,8 +6,8 @@
 /* The flat controls drawn over the scene: the two views at the top, and under
  * the amp the rows of head and cabinet icons. */
 
-//what the window shows: the head alone, or all of the gig
-enum GxView { GX_VIEW_HEAD, GX_VIEW_GIG, GX_VIEWS };
+//what the window shows: the head alone, the stack of the gig, or its pedals
+enum GxView { GX_VIEW_HEAD, GX_VIEW_GIG, GX_VIEW_PEDALS, GX_VIEWS };
 
 //the sizes of the flat controls are in this many pixels
 float gx_unit(void);

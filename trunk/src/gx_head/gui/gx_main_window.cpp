@@ -1,7 +1,7 @@
 /*
  * Copyright (C) 2009, 2010 Hermann Meyer, James Warden, Andreas Degert
  * Copyright (C) 2011 Pete Shorthose
- * Modified 2026 by Oscar Pavon: opens the studio window.
+ * Modified 2026 by Oscar Pavon: opens the amp window.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -24,7 +24,8 @@
  */
 
 #include <guitarix.h>
-#include "gx_studio_window.h"
+#include "gx_amp_design.h"
+#include "gx_pengine_window.h"
 #include "gx_amp_design.h"
 #include <gtkmm/accelmap.h>
 #include "jsonrpc.h"
@@ -2483,17 +2484,26 @@ void MainWindow::hide_extended_settings() {
 }
 
 void MainWindow::show_main_window() {
-    if (nsmsig.nsm_session_control || options.get_liveplaygui() || options.get_hideonquit()) {
+    gx_engine::GxMachine *local = dynamic_cast<gx_engine::GxMachine*>(&machine);
+    if (nsmsig.nsm_session_control || options.get_liveplaygui() || options.get_hideonquit() ||
+        options.get_classic_window() || !local) {
         bld.window->show();
         return;
     }
+    if (!gx_window_available()) {
+        bld.window->show();
+        gx_print_error("window", "the amp window needs a Wayland session, opening the classic one");
+        return;
+    }
     amp_follower = std::make_unique<gx_studio::AmpFollower>(machine);
-    studio = std::make_unique<gx_studio::StudioWindow>(machine);
-    studio->signal_classic_view().connect(
+    amp_window = std::make_unique<PengineWindow>(machine);
+    amp_window_open = true;
+    amp_window->signal_closed().connect(
+        sigc::mem_fun(*this, &MainWindow::on_amp_window_closed));
+    amp_window->signal_failed().connect(
+        sigc::mem_fun(*this, &MainWindow::on_amp_window_failed));
+    amp_window->signal_classic().connect(
         sigc::mem_fun(*this, &MainWindow::show_classic_window));
-    studio->signal_delete_event().connect(
-        sigc::hide(sigc::mem_fun(*this, &MainWindow::on_studio_delete)));
-    studio->show();
 }
 
 void MainWindow::show_classic_window() {
@@ -2501,15 +2511,24 @@ void MainWindow::show_classic_window() {
 }
 
 bool MainWindow::on_classic_delete() {
-    if (studio) {
+    if (amp_window_open) {
         bld.window->hide();
         return true;
     }
     return on_quit();
 }
 
-bool MainWindow::on_studio_delete() {
-    return on_quit();
+void MainWindow::on_amp_window_closed() {
+    amp_window_open = false;
+    if (on_quit()) {
+        show_classic_window();
+    }
+}
+
+void MainWindow::on_amp_window_failed() {
+    amp_window_open = false;
+    show_classic_window();
+    gx_print_error("window", "the amp window cannot load its models, opening the classic one");
 }
 
 void MainWindow::run() {

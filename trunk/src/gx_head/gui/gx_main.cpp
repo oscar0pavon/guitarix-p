@@ -33,7 +33,6 @@
 #include <string>           // NOLINT
 #include <thread>
 
-#include "gx_pengine_window.h"
 
 #include "jsonrpc.h"
 
@@ -842,10 +841,6 @@ static void mainGtk(gx_system::CmdlineOptions& options, NsmSignals& nsmsig, GxTh
     if (!options.get_setbank().empty())
         machine.load_preset(machine.get_bank_file(options.get_cmdline_bank()), options.get_cmdline_preset()); 
     delete Splash;
-    std::unique_ptr<PengineWindow> pengine_window;
-    if (options.get_pengine_window()) {
-        pengine_window = std::make_unique<PengineWindow>(machine);
-    }
     gui.run();
 }
 
