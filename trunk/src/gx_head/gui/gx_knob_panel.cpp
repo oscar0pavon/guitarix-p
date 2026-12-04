@@ -32,7 +32,6 @@ const double lamp_x = 887;
 const double lamp_y = control_y;
 const double lamp_radius = 20;
 const double bright_x = 220;
-const float bright_treble = 5;
 const char *const bright_id = "cab.treble";
 const Color silkscreen = {0.91, 0.89, 0.85};
 
@@ -235,10 +234,6 @@ void AmpStack::show_design() {
     show_gain_availability();
 }
 
-bool AmpStack::is_bright() const {
-    return machine.get_parameter_value<float>(bright_id) > 0;
-}
-
 void AmpStack::show_cabinet() {
     front = load_art(machine, front_artwork(machine));
     speakers = load_art(machine, speaker_artwork(machine));
@@ -252,38 +247,15 @@ void AmpStack::show_gain_availability() {
         machine.get_parameter_value<int>("tube.select") != no_amp);
 }
 
-std::vector<const char*> AmpStack::power_switches() const {
-    if (current_design(machine).capture) {
-        return {"nam.on_off"};
-    }
-    if (current_design(machine).high_gain) {
-        return {"highgain.on_off"};
-    }
-    return {"amp.tonestack.on_off", "con.on_off"};
-}
-
-bool AmpStack::is_powered() const {
-    const std::vector<const char*> switches = power_switches();
-    return std::all_of(switches.begin(), switches.end(),
-                       [this](const char *id) { return machine.get_parameter_value<bool>(id); });
-}
-
-void AmpStack::toggle_power() {
-    const bool on = !is_powered();
-    for (const char *id : power_switches()) {
-        machine.set_parameter_value(id, on);
-    }
-}
-
 bool AmpStack::on_canvas_click(double x, double y) {
     if (!current_design(machine).full_controls && std::hypot(x - bright_x, y - control_y) <= knob_radius) {
-        machine.set_parameter_value(bright_id, is_bright() ? 0.0f : bright_treble);
+        toggle_bright(machine);
         return true;
     }
     if (std::hypot(x - lamp_x, y - lamp_y) > lamp_radius) {
         return false;
     }
-    toggle_power();
+    toggle_power(machine);
     return true;
 }
 
@@ -296,7 +268,7 @@ void AmpStack::draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {
     }
     cr->restore();
 
-    if (is_powered()) {
+    if (is_powered(machine)) {
         draw_lamp(cr);
     }
     const AmpDesign& design = current_design(machine);
@@ -309,7 +281,7 @@ void AmpStack::draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {
 }
 
 void AmpStack::draw_bright_switch(const Cairo::RefPtr<Cairo::Context>& cr) const {
-    const double tip = control_y + (is_bright() ? -20 : 20);
+    const double tip = control_y + (is_bright(machine) ? -20 : 20);
     cr->save();
     cr->set_source_rgb(0.45, 0.45, 0.47);
     cr->arc(bright_x, control_y, 14, 0, 2 * M_PI);

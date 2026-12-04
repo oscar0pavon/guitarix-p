@@ -20,6 +20,8 @@
 #include <pengine/text.h>
 
 #include "gx_amp_selector.h"
+#include "gx_faceplate.h"
+#include "gx_options.h"
 #include "gx_gig_bar.h"
 #include "gx_top_bar.h"
 #include "gx_knob_input.h"
@@ -48,12 +50,12 @@ static const struct Framing {
   float selector_room, lift;
 } framings[GX_VIEWS] = {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.02f},
-    [GX_VIEW_GIG] = {10.4f, 10.3f, {4.8f, -0.4f, -5.15f}, 1.24f, 0.04f},
+    [GX_VIEW_GIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
 };
 
 //the middle of the gig, which the shadows cover
-static vec3 gig_centre = {4.8f, -0.4f, -5.15f};
-#define AMP_RADIUS 7.5f
+static vec3 gig_centre = {4.8f, -0.4f, -6.45f};
+#define AMP_RADIUS 8.8f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -94,6 +96,13 @@ static PShadowMap shadow;
 //what the camera sees, for the ambient occlusion
 static PShadowMap view_depth;
 static PModel cab_models[GX_CAB_SHAPES];
+static PModel covers[GX_CAB_SHAPES][GX_CAB_COLORS];
+static atomic_int cab_color;
+
+void gx_window_show_cab_color(int color) {
+  atomic_store(&cab_color, color >= 0 && color < GX_CAB_COLORS ? color : 0);
+  atomic_fetch_add(&changes, 1);
+}
 static char label_font[1024];
 static int label_pixels;
 
@@ -117,9 +126,15 @@ void gx_window_show_cab(int cab) {
 
 static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
 
-static PModel *current_cab(void) {
+//the cabinet and its covering, none in the head view
+static int current_cab(PModel *models[2]) {
   int cab = gx_view() == GX_VIEW_GIG ? atomic_load(&shown_cab) : -1;
-  return cab < 0 ? NULL : &cab_models[gx_cab_shape(cab)];
+  if (cab < 0)
+    return 0;
+  int shape = gx_cab_shape(cab);
+  models[0] = &cab_models[shape];
+  models[1] = &covers[shape][atomic_load(&cab_color)];
+  return 2;
 }
 
 static _Atomic float values[GX_KNOB_COUNT];
@@ -192,6 +207,8 @@ static bool load_model(PModel *model, const char *directory, const char *name) {
   ZERO(*model);
   pe_vk_load_model(model, path);
   model->shader = shader;
+  if (model->parts.count == 0)
+    fprintf(stderr, "gx_window: no model of several materials in %s\n", path);
   return model->parts.count > 0;
 }
 
@@ -288,6 +305,13 @@ static void window_point(mat4 view_projection, const vec3 world, vec2 out) {
   out[1] = (clip[1] / clip[3] + 1) / 2 * pe_window_height;
 }
 
+void gx_amp_scene_point(const float *world, float *out) {
+  mat4 view, projection, view_projection;
+  camera_matrices(pe_window_width, pe_window_height, view, projection);
+  glm_mat4_mul(projection, view, view_projection);
+  window_point(view_projection, world, out);
+}
+
 int gx_amp_scene_knob_at(float x, float y) {
   mat4 view, projection, view_projection;
   camera_matrices(pe_window_width, pe_window_height, view, projection);
@@ -359,6 +383,9 @@ static void draw_labels(PRenderTarget *target, const Amp *amp,
     pe_text_draw(text, ink,
                  point[0] - pe_text_width(text) / 2, point[1]);
   }
+  gx_faceplate_draw(light ? light_ink : dark_ink,
+                    light ? faded_light : faded_dark);
+  gx_options_draw();
   gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
   gx_top_bar_draw();
   gx_gig_bar_draw();
@@ -402,9 +429,10 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   glm_mat4_identity(matrix);
   draw_model(&amp->head, matrix, view, projection, &lights, *command,
              image_index);
-  PModel *cab = current_cab();
-  if (cab)
-    draw_model(cab, matrix, view, projection, &lights, *command, image_index);
+  PModel *cab[2];
+  for (int i = current_cab(cab) - 1; i >= 0; i--)
+    draw_model(cab[i], matrix, view, projection, &lights, *command,
+               image_index);
   for (int i = 0; i < amp->knob_count; i++) {
     Knob *knob = &amp->knobs[i];
     knob_matrix(knob, matrix);
@@ -419,14 +447,14 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
 
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   Amp *amp = current_amp();
-  PModel *cab = current_cab();
+  PModel *cab[2];
   mat4 matrix;
 
   pe_shadow_map_begin(map, command);
   glm_mat4_identity(matrix);
   pe_shadow_map_draw(map, command, &amp->head, matrix);
-  if (cab)
-    pe_shadow_map_draw(map, command, cab, matrix);
+  for (int i = current_cab(cab) - 1; i >= 0; i--)
+    pe_shadow_map_draw(map, command, cab[i], matrix);
   for (int i = 0; i < amp->knob_count; i++) {
     knob_matrix(&amp->knobs[i], matrix);
     pe_shadow_map_draw(map, command, &amp->knobs[i].model, matrix);
@@ -458,6 +486,22 @@ static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
   draw_depth(&view_depth, *command);
 }
 
+static bool load_cabinet(int shape, const char *directory) {
+  //"studio3d_cab_<shape>.glb" and "studio3d_cover_<shape>_<color>.glb"
+  const char *file = gx_cab_shape_file(shape);
+  const char *name = file + strlen("studio3d_cab_");
+  if (!load_model(&cab_models[shape], directory, file))
+    return false;
+  for (int color = 0; color < GX_CAB_COLORS; color++) {
+    char cover[64];
+    snprintf(cover, sizeof(cover), "studio3d_cover_%.*s_%d.glb",
+             (int)strcspn(name, "."), name, color);
+    if (!load_model(&covers[shape][color], directory, cover))
+      return false;
+  }
+  return true;
+}
+
 bool gx_amp_scene_load(const char *art_directory) {
   const char *path = art_path(art_directory, "studio3d_lights.hdr");
   if (!path || !pe_environment_load(&lights, path, EXPOSURE, SUN_INTENSITY) ||
@@ -479,7 +523,7 @@ bool gx_amp_scene_load(const char *art_directory) {
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)
-    if (!load_model(&cab_models[i], art_directory, gx_cab_shape_file(i)))
+    if (!load_cabinet(i, art_directory))
       return false;
   loaded = true;
 

@@ -27,8 +27,9 @@ In this order:
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute
-- [ ] Bright switch of Crystal Clean, power switch on the lamp
-- [ ] NAM: cabinet color, loading a capture and a cabinet impulse
+- [x] Bright switch of Crystal Clean, power switch on the lamp
+- [x] Floating Amp and Cab panels: tubes, voicing, mode, cabinet on/off and color
+- [ ] NAM: head color, loading a capture and a cabinet impulse
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
 - [ ] Bake textures, compare with the studio window render
@@ -44,7 +45,7 @@ The classic window stays. In this order:
 1. [x] Move the logic the studio window carried into `AmpFollower`
 2. [x] Gigs, with keyboard input for their names
 3. [x] Input, gate, meters and mute
-4. [ ] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
+4. [x] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
 5. [ ] File list drawn with pfonts, then NAM captures and cabinet impulses
 6. [ ] Pedals
 7. [ ] Pengine window by default, closing it quits, startup errors visible, delete the studio window

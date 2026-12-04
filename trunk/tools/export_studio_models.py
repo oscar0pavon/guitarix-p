@@ -157,10 +157,10 @@ SLANT_DEGREES = 14
 WHITE = (0.65, 0.65, 0.62)
 #shape: width, height, covering, piping, cloth, thread, corner protectors
 CABINETS = {
-    "slant": (920, 600, (0.009, 0.009, 0.010), WHITE, (0.016, 0.016, 0.017), (0.006, 0.006, 0.007), "black"),
-    "vertical": (580, 640, (0.62, 0.13, 0.003), (0.75, 0.62, 0.38), (0.52, 0.33, 0.12), (0.22, 0.12, 0.04), "black"),
-    "wide": (920, 450, (0.010, 0.010, 0.011), (0.05, 0.05, 0.055), (0.035, 0.035, 0.038), (0.010, 0.010, 0.011), "black"),
-    "small": (640, 430, (0.010, 0.010, 0.011), (0.45, 0.45, 0.47), (0.10, 0.10, 0.105), (0.020, 0.020, 0.022), "chrome"),
+    "slant": (950, 900, (0.009, 0.009, 0.010), WHITE, (0.016, 0.016, 0.017), (0.006, 0.006, 0.007), "black"),
+    "vertical": (640, 840, (0.62, 0.13, 0.003), (0.75, 0.62, 0.38), (0.52, 0.33, 0.12), (0.22, 0.12, 0.04), "black"),
+    "wide": (900, 580, (0.010, 0.010, 0.011), (0.05, 0.05, 0.055), (0.035, 0.035, 0.038), (0.010, 0.010, 0.011), "black"),
+    "small": (700, 560, (0.010, 0.010, 0.011), (0.45, 0.45, 0.47), (0.10, 0.10, 0.105), (0.020, 0.020, 0.022), "chrome"),
 }
 
 
@@ -237,9 +237,30 @@ def build_cabinet(shape):
         art.box(x - 30, bottom - 4, x + 30, bottom + CAB_FOOT, -50, 14, m["dark"], bevel=6)
 
 
-def export_cabinet(path, shape):
+#the order of the colors in gx_pengine_window.cpp, after the cabinet's own
+CAB_COLORS = ("black", "white", "red", "blue", "green", "orange")
+
+
+#the piping goes with the covering: pengine draws a file of a single material
+#another way
+COVER_MATERIALS = ("tolex", "piping")
+
+
+def keep_covering(keep):
+    for obj in list(bpy.context.scene.objects):
+        covers = any(mat and mat.name.startswith(COVER_MATERIALS) for mat in getattr(obj.data, "materials", []))
+        if covers != keep:
+            bpy.data.objects.remove(obj)
+
+
+def export_cabinet(path, shape, covering=None):
+    """The cabinet without its covering and piping, or those with the covering in a color."""
     empty_scene()
+    width, height, own, *rest = CABINETS[shape]
+    CABINETS[shape] = (width, height, covering or own, *rest)
     build_cabinet(shape)
+    CABINETS[shape] = (width, height, own, *rest)
+    keep_covering(covering is not None)
     flatten_colors()
     export(path)
 
@@ -274,6 +295,9 @@ def main():
         write_layout(os.path.join(output, f"studio3d_{amp}.layout"), amp)
     for shape in CABINETS:
         export_cabinet(os.path.join(output, f"studio3d_cab_{shape}.glb"), shape)
+        colors = [CABINETS[shape][2], *(art.NAM_COLORS[key] for key in CAB_COLORS)]
+        for index, color in enumerate(colors):
+            export_cabinet(os.path.join(output, f"studio3d_cover_{shape}_{index}.glb"), shape, color)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
 
 

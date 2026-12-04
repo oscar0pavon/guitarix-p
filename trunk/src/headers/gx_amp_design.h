@@ -89,6 +89,14 @@ const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& mac
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
 bool takes_impulse(const AmpDesign& design);
+// the switches behind the power lamp of the current amp
+std::vector<const char*> power_switches(gx_engine::GxMachineBase& machine);
+bool is_powered(gx_engine::GxMachineBase& machine);
+void toggle_power(gx_engine::GxMachineBase& machine);
+// the bright switch of the amps without full controls
+bool is_bright(gx_engine::GxMachineBase& machine);
+void toggle_bright(gx_engine::GxMachineBase& machine);
+void set_cabinet(gx_engine::GxMachineBase& machine, bool on);
 // index in the built-in cabinets, -1 while none of them is in use
 int selected_cabinet(gx_engine::GxMachineBase& machine);
 void choose_cabinet(gx_engine::GxMachineBase& machine, int index);

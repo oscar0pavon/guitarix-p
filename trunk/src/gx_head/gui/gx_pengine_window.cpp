@@ -51,6 +51,27 @@ const Binding bindings[GX_KNOB_COUNT] = {
 
 const float no_turn = -1;
 
+enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_COLOR };
+
+// highgain.channel counts Clean and Crunch from 1
+const int first_mode = 1;
+const char *const cab_color_id = "ui.gig_cab_color";
+// as CAB_COLORS in the export script, after the cabinet's own
+const char *const cab_color_names[GX_CAB_COLORS] = {
+    "Original", "Black", "White", "Red", "Blue", "Green", "Orange",
+};
+const int warning_milliseconds = 500;
+
+int choices(gx_engine::GxMachineBase& machine, const char *id) {
+    return machine.get_parameter(id).getUpperAsFloat() + 1;
+}
+
+void step_choice(gx_engine::GxMachineBase& machine, const char *id, int step,
+                 int count, int first = 0) {
+    const int index = machine.get_parameter_value<int>(id) - first;
+    machine.set_parameter_value(id, first + (index + step + count) % count);
+}
+
 // as gx_level_meter.cpp
 const char *const meter_ids[GX_METERS] = {"inputmeter.level", "maxlevel.left"};
 const float floor_db = -60;
@@ -106,6 +127,34 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     machine.signal_state_change().connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_state)));
     show_state();
+    for (std::atomic<int>& step : option_steps) {
+        step = 0;
+    }
+    power_requested = false;
+    bright_requested = false;
+    const auto options = sigc::hide_return(sigc::mem_fun(*this, &PengineWindow::show_options));
+    for (const char *id : {"tube.select", "highgain.voicing", "highgain.channel",
+                           gx_studio::amp_design_id}) {
+        machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
+    }
+    machine.signal_parameter_value<bool>("cab.on_off").connect(sigc::hide(options));
+    machine.signal_parameter_value<int>(cab_color_id).connect(sigc::hide(options));
+    const auto color = [this]() {
+        gx_window_show_cab_color(machine.get_parameter_value<int>(cab_color_id));
+    };
+    machine.signal_parameter_value<int>(cab_color_id).connect(sigc::hide(sigc::slot<void>(color)));
+    color();
+    // other modules in the chain have no signal of their own to follow
+    Glib::signal_timeout().connect(
+        sigc::mem_fun(*this, &PengineWindow::show_options), warning_milliseconds);
+    show_options();
+    const auto switches = sigc::mem_fun(*this, &PengineWindow::show_switches);
+    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "nam.on_off", "highgain.on_off"}) {
+        machine.signal_parameter_value<bool>(id).connect(sigc::hide(switches));
+    }
+    machine.signal_parameter_value<float>("cab.treble").connect(sigc::hide(switches));
+    machine.signal_parameter_value<int>(gx_studio::amp_design_id).connect(sigc::hide(switches));
+    show_switches();
     // quitting ends in _exit(), which skips destructors
     GxExit::get_instance().signal_exit().connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::close)));
@@ -115,7 +164,9 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
                                &PengineWindow::select,
                                &PengineWindow::select_cab,
                                &PengineWindow::load_gig, &PengineWindow::save_gig,
-                               &PengineWindow::toggle, &PengineWindow::mute};
+                               &PengineWindow::toggle, &PengineWindow::mute,
+                               &PengineWindow::choose, &PengineWindow::power,
+                               &PengineWindow::bright};
     thread = std::thread([art, host] { gx_window_run(art.c_str(), host); });
 }
 
@@ -187,6 +238,84 @@ void PengineWindow::mute(void *context) {
     window.requested.emit();
 }
 
+void PengineWindow::choose(void *context, int option, int step) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    window.option_steps[option] += step;
+    window.requested.emit();
+}
+
+void PengineWindow::power(void *context) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    window.power_requested = true;
+    window.requested.emit();
+}
+
+void PengineWindow::bright(void *context) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    window.bright_requested = true;
+    window.requested.emit();
+}
+
+void PengineWindow::apply_option(int option, int step) {
+    switch (option) {
+    case OPTION_TUBES:
+        step_choice(machine, "tube.select", step, choices(machine, "tube.select"));
+        break;
+    case OPTION_VOICING:
+        step_choice(machine, "highgain.voicing", step, 2);
+        break;
+    case OPTION_MODE:
+        step_choice(machine, "highgain.channel", step, 2, first_mode);
+        break;
+    case OPTION_CABINET:
+        gx_studio::set_cabinet(machine, !machine.get_parameter_value<bool>("cab.on_off"));
+        break;
+    case OPTION_COLOR:
+        step_choice(machine, cab_color_id, step, GX_CAB_COLORS);
+        break;
+    }
+}
+
+// as the studio window offers them for the current amp
+bool PengineWindow::show_options() {
+    const gx_studio::AmpDesign& design = gx_studio::current_design(machine);
+    std::vector<GxOption> options;
+    const auto add = [&options](Option id, const std::string& text, GxPanel panel = GX_PANEL_AMP) {
+        GxOption option = {id, panel, ""};
+        std::snprintf(option.text, sizeof(option.text), "%s", text.c_str());
+        options.push_back(option);
+    };
+    const bool tubes = !design.capture && !design.high_gain;
+    if (tubes) {
+        const int index = machine.get_parameter_value<int>("tube.select");
+        const value_pair *names = machine.get_parameter("tube.select").getValueNames();
+        add(OPTION_TUBES, index == choices(machine, "tube.select") - 1 ?
+            "No amp" : gx_engine::Parameter::value_label(names[index]));
+    }
+    if (design.high_gain && !design.rhythm) {
+        add(OPTION_VOICING, machine.get_parameter_value<int>("highgain.voicing") ?
+            "Voicing: Thick" : "Voicing: Tight");
+    }
+    if (design.rhythm) {
+        add(OPTION_MODE, machine.get_parameter_value<int>("highgain.channel") > first_mode ?
+            "Mode: Crunch" : "Mode: Clean");
+    }
+    add(OPTION_CABINET, machine.get_parameter_value<bool>("cab.on_off") ?
+        "Cabinet: On" : "Cabinet: Off", GX_PANEL_CAB);
+    add(OPTION_COLOR, std::string("Color: ") +
+        cab_color_names[machine.get_parameter_value<int>(cab_color_id)], GX_PANEL_CAB);
+    const std::string others = tubes ? gx_studio::active_replacements(machine) : "";
+    gx_window_show_options(options.data(), options.size(),
+                           others.empty() ? "" : ("Also in the chain: " + others).c_str());
+    return true;
+}
+
+void PengineWindow::show_switches() {
+    gx_window_show_switches(
+        gx_studio::is_powered(machine),
+        gx_studio::current_design(machine).full_controls ? -1 : gx_studio::is_bright(machine));
+}
+
 void PengineWindow::show_meter(float amplitude, GxMeter meter) {
     const float db = 20 * std::log10(std::max(amplitude, 1e-6f));
     meter_db[meter] = std::clamp(std::max(db, meter_db[meter] - fall_db), floor_db, 0.0f);
@@ -212,6 +341,17 @@ void PengineWindow::show_gigs() {
 }
 
 void PengineWindow::apply_requests() {
+    for (int i = 0; i < GX_OPTIONS_MAX; ++i) {
+        if (const int step = option_steps[i].exchange(0)) {
+            apply_option(i, step);
+        }
+    }
+    if (power_requested.exchange(false)) {
+        gx_studio::toggle_power(machine);
+    }
+    if (bright_requested.exchange(false)) {
+        gx_studio::toggle_bright(machine);
+    }
     if (mute_requested.exchange(false)) {
         machine.set_state(machine.get_state() == gx_engine::kEngineOff ?
                           gx_engine::kEngineOn : gx_engine::kEngineOff);

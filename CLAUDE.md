@@ -26,6 +26,10 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head follow `head_controls` in `gx_knob_panel.cpp`.
 - A gig is a preset in the bank `Gigs` (`gx_gigs.cpp`). Presets skip `ui.studio_gain` and `ui.studio_output`, so a gig keeps them in `ui.gig_gain` and `ui.gig_output`; only `Gigs::load` reads those. `gx_gig_bar.c` draws the controls and takes typed text through `pe_input_text`.
 - `gx_top_bar.c` draws the flat Input, Gate and Output knobs, meters and Mute. Its knobs are ordinary `GxKnobName` entries. Meters do not count in `changes`, so they alone keep the idle frame rate.
+- Custom choices go in the floating Amp and Cab panels (`gx_options.c`), not on the gig view. The host sends them as `GxOption`s, from `PengineWindow::show_options`.
+- The lamp and Bright are clicked on the faceplate (`gx_faceplate.c`); the logic is `toggle_power` and `toggle_bright` in `gx_amp_design.cpp`.
+- A cabinet is two models: `studio3d_cab_<shape>` and `studio3d_cover_<shape>_<color>` (covering and piping). `ui.gig_cab_color` picks the color, 0 for its own. `CAB_COLORS` in the export script follows `cab_color_names`.
+- A model of a single material has no parts in pengine and `load_model` rejects it; the window then draws nothing and says which file on stderr.
 - Two views, `GxView`: the head alone and the gig. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet row only exists in the gig view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.

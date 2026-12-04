@@ -15,6 +15,8 @@ void gx_rect(bool lit, float x, float y, float width, float height);
 void gx_outline(float x, float y, float width, float height);
 //dimmed when not lit
 void gx_circle(bool lit, float x, float y, float radius);
+//a filled dark circle
+void gx_cover(float x, float y, float radius);
 
 enum GxView gx_view(void);
 void gx_show_view(enum GxView view);

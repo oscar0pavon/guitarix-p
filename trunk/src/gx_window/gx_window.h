@@ -38,6 +38,19 @@ enum { GX_AMP_COUNT = 7 };
 enum GxMeter { GX_METER_INPUT, GX_METER_OUTPUT, GX_METERS };
 enum GxLevel { GX_LEVEL_NORMAL, GX_LEVEL_HIGH, GX_LEVEL_CLIPPED };
 
+//the floating panels
+enum GxPanel { GX_PANEL_AMP, GX_PANEL_CAB, GX_PANELS };
+
+//a custom choice of a panel, shown as its text. step is -1 or 1 on request
+typedef struct GxOption {
+  int id;
+  enum GxPanel panel;
+  char text[64];
+} GxOption;
+
+enum { GX_OPTIONS_MAX = 6 };
+enum { GX_CAB_COLORS = 7 };
+
 //the built-in cabinets, in the order of cabinet_models
 enum { GX_CAB_COUNT = 12 };
 
@@ -55,6 +68,10 @@ typedef struct GxWindowHost {
   //the module of a knob, on or off
   void (*toggle)(void *context, enum GxKnobName knob);
   void (*mute)(void *context);
+  void (*choose)(void *context, int option, int step);
+  //the switches on the faceplate
+  void (*power)(void *context);
+  void (*bright)(void *context);
 } GxWindowHost;
 
 /* Opens the window and returns once it is closed. art_directory holds the
@@ -73,6 +90,13 @@ void gx_window_show_gigs(const char *const *names, int count, int current);
 //filled runs from 0 to 1
 void gx_window_show_meter(enum GxMeter meter, float filled, enum GxLevel level);
 void gx_window_show_mute(bool muted);
+//the choices of both panels, and a warning, empty for none
+void gx_window_show_options(const GxOption *options, int count,
+                            const char *warning);
+//bright is -1 for an amp without that switch
+//0 is the cabinet's own covering
+void gx_window_show_cab_color(int color);
+void gx_window_show_switches(bool powered, int bright);
 void gx_window_close(void);
 
 #ifdef __cplusplus

@@ -75,11 +75,7 @@ private:
     void show_design();
     void show_cabinet();
     void show_gain_availability();
-    bool is_bright() const;
     void draw_bright_switch(const Cairo::RefPtr<Cairo::Context>& cr) const;
-    std::vector<const char*> power_switches() const;
-    bool is_powered() const;
-    void toggle_power();
     void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) override;
     void draw_lamp(const Cairo::RefPtr<Cairo::Context>& cr) const;
     bool on_canvas_click(double x, double y) override;

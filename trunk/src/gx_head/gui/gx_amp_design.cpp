@@ -157,6 +157,7 @@ const char *const impulse_id = "ui.studio_impulse";
 const float impulse_trim = -8.6;
 const float thick_voicing_trim = 1.5;
 const float crunch_trim = -3;
+const float bright_treble = 5;
 
 namespace {
 
@@ -335,6 +336,47 @@ void choose_cabinet(gx_engine::GxMachineBase& machine, int index) {
     }
     select(machine, "cab.select", cabinet_models[index].id);
     machine.set_parameter_value("cab.on_off", true);
+    match_level(machine);
+}
+
+std::vector<const char*> power_switches(gx_engine::GxMachineBase& machine) {
+    if (current_design(machine).capture) {
+        return {"nam.on_off"};
+    }
+    if (current_design(machine).high_gain) {
+        return {"highgain.on_off"};
+    }
+    return {"amp.tonestack.on_off", "con.on_off"};
+}
+
+bool is_powered(gx_engine::GxMachineBase& machine) {
+    const std::vector<const char*> switches = power_switches(machine);
+    return std::all_of(switches.begin(), switches.end(), [&machine](const char *id) {
+        return machine.get_parameter_value<bool>(id);
+    });
+}
+
+void toggle_power(gx_engine::GxMachineBase& machine) {
+    const bool on = !is_powered(machine);
+    for (const char *id : power_switches(machine)) {
+        machine.set_parameter_value(id, on);
+    }
+}
+
+bool is_bright(gx_engine::GxMachineBase& machine) {
+    return machine.get_parameter_value<float>("cab.treble") > 0;
+}
+
+void toggle_bright(gx_engine::GxMachineBase& machine) {
+    machine.set_parameter_value("cab.treble", is_bright(machine) ? 0.0f : bright_treble);
+}
+
+void set_cabinet(gx_engine::GxMachineBase& machine, bool on) {
+    if (on && takes_impulse(current_design(machine)) &&
+        machine.get_parameter_value<bool>("jconv_mono.on_off")) {
+        use_impulse(machine, false);
+    }
+    machine.set_parameter_value("cab.on_off", on);
     match_level(machine);
 }
 

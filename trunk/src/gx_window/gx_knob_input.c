@@ -7,7 +7,9 @@
 
 #include "gx_amp_scene.h"
 #include "gx_amp_selector.h"
+#include "gx_faceplate.h"
 #include "gx_gig_bar.h"
+#include "gx_options.h"
 #include "gx_top_bar.h"
 
 #define DRAG_PIXELS 200.0f
@@ -42,7 +44,9 @@ static void press(const GxWindowHost *host) {
   if (gx_gig_bar_click(host, mouse.x, mouse.y))
     return;
 
-  if (gx_top_bar_click(host, mouse.x, mouse.y))
+  if (gx_top_bar_click(host, mouse.x, mouse.y) ||
+      gx_options_click(host, mouse.x, mouse.y) ||
+      gx_faceplate_click(host, mouse.x, mouse.y))
     return;
 
   int view = gx_view_button_at(mouse.x, mouse.y);

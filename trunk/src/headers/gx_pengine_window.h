@@ -40,6 +40,9 @@ private:
     std::atomic<bool> resets[GX_KNOB_COUNT];
     std::atomic<bool> toggles[GX_KNOB_COUNT];
     std::atomic<bool> mute_requested;
+    std::atomic<int> option_steps[GX_OPTIONS_MAX];
+    std::atomic<bool> power_requested;
+    std::atomic<bool> bright_requested;
     float meter_db[GX_METERS];
     int clip_hold[GX_METERS];
     std::atomic<int> selected;
@@ -57,6 +60,12 @@ private:
     static void load_gig(void *context, const char *name);
     static void toggle(void *context, GxKnobName knob);
     static void mute(void *context);
+    static void choose(void *context, int option, int step);
+    static void power(void *context);
+    static void bright(void *context);
+    void apply_option(int option, int step);
+    bool show_options();
+    void show_switches();
     void show_meter(float amplitude, GxMeter meter);
     void show_state();
     static void save_gig(void *context, const char *name);
