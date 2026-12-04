@@ -52,7 +52,7 @@ static const struct Framing {
   vec3 centre;
   float selector_room, lift;
 } framings[GX_VIEWS] = {
-    [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.02f},
+    [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f},
     [GX_VIEW_GIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
     [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0},
 };
@@ -150,9 +150,9 @@ void gx_window_show_cab(int cab) {
 
 static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
 
-//the cabinet and its covering, none in the head view
+//the cabinet and its covering, of which the head view only shows the top
 static int current_cab(PModel *models[2]) {
-  int cab = gx_view() == GX_VIEW_GIG ? atomic_load(&shown_cab) : -1;
+  int cab = gx_view() != GX_VIEW_PEDALS ? atomic_load(&shown_cab) : -1;
   if (cab < 0)
     return 0;
   //an impulse has no model of its own and stands as a 4x12
