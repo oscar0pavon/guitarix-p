@@ -1,0 +1,15 @@
+#ifndef GX_AMP_SCENE_H
+#define GX_AMP_SCENE_H
+
+#include <stdbool.h>
+
+/* The amp in 3D. Call after the renderer is up: it loads the models from
+ * art_directory and sets itself as what pengine draws. */
+bool gx_amp_scene_load(const char *art_directory);
+
+/* The working knob under a point of the window, or -1. */
+int gx_amp_scene_knob_at(float x, float y);
+
+float gx_amp_scene_knob_position(int knob);
+
+#endif

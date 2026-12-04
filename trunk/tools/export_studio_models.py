@@ -1,0 +1,126 @@
+# Copyright (C) 2026 Oscar Pavon
+#
+# This program is free software; you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation; either version 2 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+
+"""Exports the models, knob layout and lights of the pengine window.
+
+blender -b -P tools/export_studio_models.py -- OUTPUT_DIR
+
+The models are Z up and face -Y, with 100 canvas units to one unit.
+"""
+import math
+import os
+import sys
+
+import bpy
+import mathutils
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import render_studio_art as art
+
+AMP = "rock"
+KNOBS_ON_PLATE = ("gain", "bass", "mid", "treble", "master", "presence", "depth")
+FIRST_KNOB_X, KNOB_SPACING, KNOB_Y, PLATE_Z = 192, 89, 298, 45
+KNOB_SCALE = 27 / art.KNOB_RADIUS
+BEVEL_SEGMENTS = 2
+PANORAMA_W, PANORAMA_H = 256, 128
+TOWARD_LAMP = (-0.35, -0.75, 0.55)
+
+
+def empty_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+def simplify():
+    for obj in bpy.context.scene.objects:
+        for modifier in obj.modifiers:
+            if modifier.type == "BEVEL":
+                modifier.segments = BEVEL_SEGMENTS
+        if obj.type == "CURVE":
+            obj.data.bevel_resolution = 1
+            obj.data.resolution_u = 1 if obj.data.splines[0].type == "POLY" or len(obj.data.splines[0].bezier_points) == 2 else 8
+        if obj.type == "FONT":
+            obj.data.resolution_u = 4
+            obj.data.bevel_resolution = 1
+
+
+def export(path):
+    simplify()
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.context.view_layer.objects.active = bpy.context.selected_objects[0]
+    bpy.ops.object.convert(target="MESH")
+    stand_up = mathutils.Matrix.Rotation(math.pi / 2, 4, "X")
+    bpy.context.view_layer.update()
+    for obj in bpy.context.selected_objects:
+        obj.data.transform(stand_up @ obj.matrix_world)
+        obj.matrix_world = mathutils.Matrix.Identity(4)
+    bpy.ops.object.join()
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=False,
+                              export_texcoords=True, export_normals=True, export_animations=False)
+    print(path, len(bpy.context.object.data.vertices), "vertices")
+
+
+def export_head(path):
+    empty_scene()
+    art.build_head(art.STYLES[AMP])
+    export(path)
+
+
+def export_knob(path):
+    empty_scene()
+    if AMP in art.KNOBS:
+        art.build_dot_knob(0, art.KNOBS[AMP])
+    else:
+        art.build_pointer_knob(0)
+    export(path)
+
+
+def write_layout(path):
+    with open(path, "w") as layout:
+        for index, name in enumerate(KNOBS_ON_PLATE):
+            x = FIRST_KNOB_X + index * KNOB_SPACING
+            layout.write(f"{name} {x * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
+
+
+def write_panorama(path):
+    """A dim studio with one soft lamp in front, up and to the left, as a Radiance file."""
+    u = (np.arange(PANORAMA_W) + 0.5) / PANORAMA_W
+    v = (np.arange(PANORAMA_H) + 0.5) / PANORAMA_H
+    around, height = np.meshgrid((u - 0.5) * 2 * math.pi, np.sin((0.5 - v) * math.pi))
+    level = np.sqrt(1 - height ** 2)
+    directions = np.stack((np.sin(around) * level, np.cos(around) * level, height), axis=-1)
+    lamp = np.array(TOWARD_LAMP) / np.linalg.norm(TOWARD_LAMP)
+    softbox = np.clip(directions @ lamp, 0, 1) ** 60
+    room = 0.07 + 0.2 * np.clip(height, 0, 1)
+    light = room[..., None] * (0.95, 0.97, 1.0) + softbox[..., None] * np.array((7.0, 6.7, 6.2))
+
+    mantissa, exponent = np.frexp(light.max(axis=-1))
+    scale = mantissa * 256 / light.max(axis=-1)
+    pixels = np.dstack((light * scale[..., None], exponent + 128)).astype(np.uint8)
+    with open(path, "wb") as panorama:
+        panorama.write(f"#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n-Y {PANORAMA_H} +X {PANORAMA_W}\n".encode())
+        panorama.write(pixels.tobytes())
+
+
+def main():
+    output = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
+    export_head(os.path.join(output, f"studio3d_head_{AMP}.glb"))
+    export_knob(os.path.join(output, f"studio3d_knob_{AMP}.glb"))
+    write_layout(os.path.join(output, f"studio3d_{AMP}.layout"))
+    write_panorama(os.path.join(output, "studio3d_lights.hdr"))
+
+
+main()

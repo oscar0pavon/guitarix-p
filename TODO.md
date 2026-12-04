@@ -10,12 +10,19 @@ In this order:
 
 ## Pengine window
 - [x] Empty window opened by `guitarix --pengine`
-- [ ] Draw one amp with working Gain and Master knobs
-- [ ] Alpha blended and rotating 2D quads for the artwork
+- [x] Classic Rock head in 3D with real time shadows
+- [x] Gain and Master turn and control the engine
+- [ ] Play it with a real guitar
+- [ ] The other knobs (Bass, Mid, Treble, Presence, Depth)
+- [ ] The head and knob bindings follow the selected amp (it always shows Classic Rock)
+- [ ] Knob labels
+- [ ] Bake textures and ambient occlusion, compare with the studio window render
+- [ ] Classic Rock cabinet
 - [ ] Interface to read and set parameters and read the meters
 - [ ] Draw only when something changes, or follow vsync (it sleeps 16 ms per frame now)
 - [ ] Reopen after closing it
 - [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)
+- [ ] Free the models, lights and shadow map before pengine closes (validation reports them)
 - [ ] pway: skip the data device when the compositor has no seat
 
 ## Pedal board

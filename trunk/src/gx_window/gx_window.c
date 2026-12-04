@@ -5,12 +5,18 @@
 
 #include <pengine/engine.h>
 
-enum { ENGINE_MEMORY = 16 * 1024 * 1024, FRAME_MICROSECONDS = 16000 };
+#include "gx_amp_scene.h"
+#include "gx_knob_input.h"
+
+//the vertices of the models are kept in the engine's arena
+enum { ENGINE_MEMORY = 64 * 1024 * 1024, FRAME_MICROSECONDS = 16000 };
 
 static atomic_bool close_requested;
+static const char *art;
+static GxWindowHost host;
 
 static void window_init(void) {
-  pe_change_background_color(0.05f, 0.05f, 0.06f, 1.0f);
+  gx_amp_scene_load(art);
 }
 
 //INFO pengine prefers mailbox presentation, which never waits for the screen,
@@ -22,9 +28,14 @@ static void window_update(void) {
   usleep(FRAME_MICROSECONDS);
 }
 
-static void window_input(void) {}
+static void window_input(void) {
+  gx_knob_input(&host);
+}
 
-void gx_window_run(void) {
+void gx_window_run(const char *art_directory, GxWindowHost window_host) {
+  art = art_directory;
+  host = window_host;
+
   PGame window;
   ZERO(window);
   window.name = "guitarix";

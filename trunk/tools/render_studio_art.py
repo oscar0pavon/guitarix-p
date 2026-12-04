@@ -522,4 +522,5 @@ def main():
             render_canvas(os.path.join(output, f"studio_pedal_{key}.png"), build_pedal, PEDALS[key], (190, 380))
 
 
-main()
+if __name__ == "__main__":
+    main()

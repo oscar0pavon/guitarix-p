@@ -143,6 +143,7 @@ def build(bld):
         './gui/gx_knob_panel.cpp',
         './gui/gx_level_meter.cpp',
         './gui/gx_pedal_board.cpp',
+        './gui/gx_pengine_window.cpp',
         './gui/gx_studio_window.cpp',
         './gui/gx_main.cpp',
         ]
@@ -191,6 +192,10 @@ def build(bld):
         './builder/studio_knob_rock.png',
         './builder/studio_knob_metal.png',
         './builder/studio_knob_rhythm.png',
+        './builder/studio3d_head_rock.glb',
+        './builder/studio3d_knob_rock.glb',
+        './builder/studio3d_rock.layout',
+        './builder/studio3d_lights.hdr',
         './builder/liveplay.glade',
         './builder/ladspaliste.glade',
         './builder/crybaby_ui.glade',
@@ -283,7 +288,8 @@ def build(bld):
     uselib += ['libnam']
     uselib += ['librtneural']
     bld.stlib(
-        source = '../gx_window/gx_window.c',
+        source = ['../gx_window/gx_window.c', '../gx_window/gx_amp_scene.c',
+                  '../gx_window/gx_knob_input.c'],
         target = 'gx_window',
         cflags = ['-fcommon'],
         use = 'PENGINE',
