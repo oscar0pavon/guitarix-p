@@ -146,6 +146,8 @@ void select_rectifier(gx_engine::GxMachineBase& machine, const AmpDesign& design
         machine.set_parameter_value(knob.first, knob.second);
     }
     select(machine, "rectifier.mode", "red_normal");
+    select(machine, "rectifier.diodes", "diodes");
+    select(machine, "rectifier.supply", "bold");
     select(machine, "rectifier.pp", "pre");
     machine.set_parameter_value("rectifier.position", 20);
     machine.set_parameter_value("rectifier.on_off", true);
@@ -171,7 +173,7 @@ const float thick_voicing_trim = 1.5;
 const float crunch_trim = -3;
 const float bright_treble = 5;
 // in the order of rectifier.mode
-const float rectifier_trims[] = {-0.7, 1.8, 0, 0, 1.8};
+const float rectifier_trims[] = {0.3, 2.5, 0.1, 0, 2.5};
 
 namespace {
 
@@ -226,7 +228,7 @@ const std::vector<AmpDesign> amp_designs = {
     {"recto", "Rectifier", "noamp", "JCM-800", "4x12",
      {0.0, 1.0}, {0.0, 0.0}, 0.6, 0, 0.50, 0.50, 0.60, 0.50,
      {false, 0.35}, {false, 0.5},
-     -5.6, true, true, false, false, false, true},
+     -6.6, true, true, false, false, false, true},
 };
 
 void load_capture(gx_engine::GxMachineBase& machine, const std::string& path) {

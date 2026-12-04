@@ -38,6 +38,37 @@ private:
     double range = 1;
 };
 
+/* A second order equalizer. */
+class Biquad {
+public:
+    void peak(double frequency, double q, double decibels, double sample_rate);
+    void high_shelf(double frequency, double decibels, double sample_rate);
+    void reset();
+    double process(double in);
+
+private:
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0;
+    double s1 = 0, s2 = 0;
+
+    void set(double n0, double n1, double n2, double d0, double d1, double d2);
+};
+
+/* The high voltage as a share of nominal. It sags with the current the output
+ * tubes draw, and further through tube rectifiers than through diodes. */
+class PowerSupply {
+public:
+    void set(bool tube_rectifier, bool spongy, double sample_rate);
+    void reset();
+    double voltage() const;
+    void load(double output);      // 0 at rest, 1 at full output
+
+private:
+    double idle = 1;
+    double depth = 0;
+    double step = 0;
+    double drawn = 0;
+};
+
 class RectifierAmp: public PluginDef {
 public:
     RectifierAmp();
@@ -50,6 +81,10 @@ private:
     float applied[control_count];
     int mode;
     int applied_mode;
+    int rectifier;
+    int applied_rectifier;
+    int variac;
+    int applied_variac;
     double rate;
     unsigned int factor;
     gx_resample::SimpleResampler resampler;
@@ -67,6 +102,9 @@ private:
     gx_circuit::Network feedback;
     gx_circuit::Network transformer;
     Curve power;
+    PowerSupply supply;
+    Biquad speaker_resonance;
+    Biquad speaker_rise;
     float buffer[block * MAX_UPSAMPLE];
 
     void build_follower();
@@ -74,6 +112,7 @@ private:
     void build_gain_network();
     void build_tone_stack();
     void build_power_amp();
+    void build_speaker();
     void apply_controls();
     void set_rate(unsigned int sample_rate);
     void reset();

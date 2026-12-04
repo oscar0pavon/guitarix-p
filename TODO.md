@@ -90,9 +90,10 @@ Also:
 
 ## Rectifier amp
 - [ ] Judge the five modes by ear with a real guitar
-- [ ] Compare with a capture of a Rectifier
-- [ ] Rectifier sag (tube or silicon) and Bold/Spongy
-- [ ] Speaker impedance in the modes without feedback
+- [x] Compare with captures of a Rectifier
+- [x] Rectifier sag (tube or silicon) and Bold/Spongy
+- [x] Speaker impedance following each mode's feedback
+- [ ] Judge sag and speaker impedance by ear
 
 ## Sound
 - [ ] Judge the tube amps and the cabinets by ear with a real guitar

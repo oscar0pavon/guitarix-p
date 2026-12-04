@@ -96,7 +96,9 @@ Lower the output (`cabinettrim.level`) before measuring distortion: output clipp
 - `rectifier` is the two channel Dual Rectifier, a mono rack unit like `highgain`, sharing its `TriodeStage`.
 - Values come from `/root/amps/boogie_dualrectifier.pdf`. The `switches` table in `gx_rectifier.cpp` follows its switching table (LDR numbers) and `mode_names`; `rectifier_trims` in `gx_amp_design.cpp` matches the mode levels.
 - A cleaner redraw of the preamp gives 220k treble pots and 100k for the treble rolloff resistor; the code keeps 250k and 10k.
-- Not modelled: effects loop, rectifier sag, Bold/Spongy, 6L6/EL34 choice, speaker impedance without feedback.
+- Sag (`PowerSupply`, `rectifier.diodes`, `rectifier.supply`) and the speaker impedance (`build_speaker`, damped by the mode's feedback) are estimates, not from a schematic.
+- Captures of a Rectifier are in `/root/Downloads/guitar_amp`, knob settings unknown. With the knobs fitted, a synthetic chug through a V30 4x12 impulse matches their band balance within 0.7 to 1.3 dB on average (Orange Modern or Red Normal, Bass at maximum). Ours has less 1.6-3.2 kHz and 250-400 Hz than the rhythm captures.
+- Not modelled: effects loop, 6L6/EL34 choice.
 - The head uses its own lettering, no maker's logo.
 
 ## Testing the GUI

@@ -64,7 +64,7 @@ const float no_turn = -1;
 
 enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_COLOR,
               OPTION_CAPTURE, OPTION_IMPULSE_FILE, OPTION_IMPULSE,
-              OPTION_COVERING, OPTION_CLOTH };
+              OPTION_COVERING, OPTION_CLOTH, OPTION_RECTIFIER, OPTION_SUPPLY };
 
 // highgain.channel counts Clean and Crunch from 1
 const int first_mode = 1;
@@ -104,6 +104,11 @@ bool has_suffix(const std::string& name, const std::string& suffix) {
 
 int choices(gx_engine::GxMachineBase& machine, const char *id) {
     return machine.get_parameter(id).getUpperAsFloat() + 1;
+}
+
+std::string choice_label(gx_engine::GxMachineBase& machine, const char *id) {
+    const value_pair *names = machine.get_parameter(id).getValueNames();
+    return gx_engine::Parameter::value_label(names[machine.get_parameter_value<int>(id)]);
 }
 
 void step_choice(gx_engine::GxMachineBase& machine, const char *id, int step,
@@ -180,7 +185,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     bright_requested = false;
     const auto options = sigc::hide_return(sigc::mem_fun(*this, &PengineWindow::show_options));
     for (const char *id : {"tube.select", "highgain.voicing", "highgain.channel",
-                           "rectifier.mode", gx_studio::amp_design_id}) {
+                           "rectifier.mode", "rectifier.diodes", "rectifier.supply",
+                           gx_studio::amp_design_id}) {
         machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
     }
     machine.signal_parameter_value<bool>("cab.on_off").connect(sigc::hide(options));
@@ -429,6 +435,12 @@ void PengineWindow::apply_option(int option, int step) {
             step_choice(machine, "highgain.channel", step, 2, first_mode);
         }
         break;
+    case OPTION_RECTIFIER:
+        step_choice(machine, "rectifier.diodes", step, 2);
+        break;
+    case OPTION_SUPPLY:
+        step_choice(machine, "rectifier.supply", step, 2);
+        break;
     case OPTION_CABINET:
         gx_studio::set_cabinet(machine, !machine.get_parameter_value<bool>("cab.on_off"));
         break;
@@ -481,10 +493,9 @@ bool PengineWindow::show_options() {
             "Mode: Crunch" : "Mode: Clean");
     }
     if (design.rectifier) {
-        const int index = machine.get_parameter_value<int>("rectifier.mode");
-        const value_pair *names = machine.get_parameter("rectifier.mode").getValueNames();
-        add(OPTION_MODE, std::string("Mode: ") +
-            gx_engine::Parameter::value_label(names[index]));
+        add(OPTION_MODE, "Mode: " + choice_label(machine, "rectifier.mode"));
+        add(OPTION_RECTIFIER, choice_label(machine, "rectifier.diodes"));
+        add(OPTION_SUPPLY, "Power: " + choice_label(machine, "rectifier.supply"));
     }
     if (design.capture) {
         const std::string capture = gx_studio::capture_name(machine);

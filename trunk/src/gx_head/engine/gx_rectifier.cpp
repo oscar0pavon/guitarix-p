@@ -53,6 +53,22 @@ const double power_gain = 23;
 const double power_swing = 30;
 const double output_scale = 0.5;
 
+// from the supply page: 460 V, and about 0.22 A more at full output than at rest
+const double high_voltage = 460;
+const double extra_current = 0.22;
+const double diode_resistance = 60;
+const double tube_resistance = 210;
+const double reservoir = 140e-6;
+const double tube_rectifier_idle = 0.93;
+const double spongy_voltage = 0.85;
+
+// a closed 4x12 on pentodes without feedback, an estimate
+const double resonance_frequency = 100;
+const double resonance_q = 1.2;
+const double resonance_rise = 6;
+const double inductance_frequency = 2500;
+const double inductance_rise = 5;
+
 enum Mode { orange_clean, orange_normal, orange_modern, red_normal, red_vintage, mode_count };
 
 const value_pair mode_names[] = {
@@ -61,6 +77,18 @@ const value_pair mode_names[] = {
     {"orange_modern", N_("Orange Modern")},
     {"red_normal", N_("Red Normal")},
     {"red_vintage", N_("Red Vintage")},
+    {0, 0}
+};
+
+const value_pair rectifier_names[] = {
+    {"diodes", N_("Silicon diodes")},
+    {"tubes", N_("Tube rectifier")},
+    {0, 0}
+};
+
+const value_pair variac_names[] = {
+    {"bold", N_("Bold")},
+    {"spongy", N_("Spongy")},
     {0, 0}
 };
 
@@ -114,7 +142,70 @@ double audio_taper(double position) {
     return (std::pow(30.0, position) - 1) / 29;
 }
 
+// how much of a rise of the speaker's impedance the feedback leaves
+double damped(double decibels, double loop_gain) {
+    const double rise = std::pow(10.0, decibels / 20);
+    return 20 * std::log10(rise * (1 + loop_gain) / (1 + loop_gain * rise));
+}
+
 } // namespace
+
+void Biquad::set(double n0, double n1, double n2, double d0, double d1, double d2) {
+    b0 = n0 / d0;
+    b1 = n1 / d0;
+    b2 = n2 / d0;
+    a1 = d1 / d0;
+    a2 = d2 / d0;
+}
+
+void Biquad::peak(double frequency, double q, double decibels, double sample_rate) {
+    const double a = std::pow(10.0, decibels / 40);
+    const double w = 2 * M_PI * frequency / sample_rate;
+    const double alpha = std::sin(w) / (2 * q);
+    set(1 + alpha * a, -2 * std::cos(w), 1 - alpha * a,
+        1 + alpha / a, -2 * std::cos(w), 1 - alpha / a);
+}
+
+void Biquad::high_shelf(double frequency, double decibels, double sample_rate) {
+    const double a = std::pow(10.0, decibels / 40);
+    const double w = 2 * M_PI * frequency / sample_rate;
+    const double c = std::cos(w);
+    const double slope = std::sqrt(2 * a) * std::sin(w);
+    set(a * ((a + 1) + (a - 1) * c + slope), -2 * a * ((a - 1) + (a + 1) * c),
+        a * ((a + 1) + (a - 1) * c - slope),
+        (a + 1) - (a - 1) * c + slope, 2 * ((a - 1) - (a + 1) * c),
+        (a + 1) - (a - 1) * c - slope);
+}
+
+void Biquad::reset() {
+    s1 = s2 = 0;
+}
+
+double Biquad::process(double in) {
+    const double out = b0 * in + s1;
+    s1 = b1 * in - a1 * out + s2;
+    s2 = b2 * in - a2 * out;
+    return out;
+}
+
+void PowerSupply::set(bool tube_rectifier, bool spongy, double sample_rate) {
+    const double resistance = tube_rectifier ? tube_resistance : diode_resistance;
+    idle = (tube_rectifier ? tube_rectifier_idle : 1) * (spongy ? spongy_voltage : 1);
+    depth = resistance * extra_current / high_voltage;
+    step = 1 / (sample_rate * resistance * reservoir);
+}
+
+void PowerSupply::reset() {
+    drawn = 0;
+}
+
+double PowerSupply::voltage() const {
+    return idle - depth * drawn;
+}
+
+void PowerSupply::load(double output) {
+    drawn += (output - drawn) * step;
+}
 
 template<class F>
 void Curve::build(double limit, F f) {
@@ -133,7 +224,8 @@ double Curve::operator()(double x) const {
 }
 
 RectifierAmp::RectifierAmp()
-    : PluginDef(), controls(), applied(), mode(), applied_mode(), rate(), factor(1) {
+    : PluginDef(), controls(), applied(), mode(), applied_mode(), rectifier(), applied_rectifier(),
+      variac(), applied_variac(), rate(), factor(1) {
     version = PLUGINDEF_VERSION;
     id = "rectifier";
     name = N_("Rectifier Amp");
@@ -279,9 +371,23 @@ void RectifierAmp::build_power_amp() {
     });
 }
 
+void RectifierAmp::build_speaker() {
+    const double resistor = switches[applied_mode].feedback_resistor;
+    const double loop_gain = resistor > 0 ? power_gain * 4.7e3 / (resistor + 4.7e3) : 0;
+    speaker_resonance.peak(resonance_frequency, resonance_q,
+                           damped(resonance_rise, loop_gain), rate * factor);
+    speaker_rise.high_shelf(inductance_frequency,
+                            damped(inductance_rise, loop_gain), rate * factor);
+}
+
 void RectifierAmp::apply_controls() {
     const int wanted = std::min(std::max(mode, 0), mode_count - 1);
     const bool rewired = wanted != applied_mode;
+    if (rectifier != applied_rectifier || variac != applied_variac) {
+        applied_rectifier = rectifier;
+        applied_variac = variac;
+        supply.set(applied_rectifier, applied_variac, rate * factor);
+    }
     if (!rewired && std::memcmp(controls, applied, sizeof(controls)) == 0) {
         return;
     }
@@ -296,6 +402,9 @@ void RectifierAmp::apply_controls() {
     build_tone_stack();
     if (presence_moved) {
         build_power_amp();
+    }
+    if (all) {
+        build_speaker();
     }
     if (rewired) {
         reset();
@@ -313,6 +422,7 @@ void RectifierAmp::set_rate(unsigned int sample_rate) {
         fourth_stage[bypassed].prepare(rate * factor);
     }
     build_fixed();
+    supply.set(applied_rectifier, applied_variac, rate * factor);
     std::fill(applied, applied + control_count, -1.0f);
     apply_controls();
     reset();
@@ -325,6 +435,9 @@ void RectifierAmp::reset() {
         fourth_stage[bypassed].reset();
     }
     cold_clipper.reset();
+    supply.reset();
+    speaker_resonance.reset();
+    speaker_rise.reset();
     for (gx_circuit::Network *network : {&gain_network, &clipper_input, &fourth_input, &tone,
                                          &inverter_input, &feedback, &transformer}) {
         network->reset();
@@ -338,9 +451,14 @@ double RectifierAmp::amplify(double in) {
     signal = cold_clipper.process(clipper_input.process(signal));
     signal = fourth_stage[bypassed].process(fourth_input.process(signal));
     signal = inverter_input.process(tone.process(follower(signal)));
-    const double out = power(signal - feedback.state_output());
+    // a lower supply scales the whole curve of the power amp down
+    const double voltage = supply.voltage();
+    const double swung = power((signal - feedback.state_output()) / voltage);
+    const double out = swung * voltage;
+    supply.load(std::fabs(swung) / power_swing);
     feedback.process(out);
-    return output_scale * transformer.process(out / power_swing);
+    signal = speaker_rise.process(speaker_resonance.process(out / power_swing));
+    return output_scale * transformer.process(signal);
 }
 
 void RectifierAmp::init(unsigned int samplingFreq, PluginDef *plugin) {
@@ -385,6 +503,10 @@ int RectifierAmp::regparam(const ParamReg& reg) {
     }
     reg.registerIntVar("rectifier.mode", N_("Mode"), "S", N_("Mode"), &self.mode,
                        red_normal, orange_clean, red_vintage, mode_names);
+    reg.registerIntVar("rectifier.diodes", N_("Rectifier"), "S", N_("Rectifier"),
+                       &self.rectifier, 0, 0, 1, rectifier_names);
+    reg.registerIntVar("rectifier.supply", N_("Power"), "S", N_("Power"),
+                       &self.variac, 0, 0, 1, variac_names);
     return 0;
 }
 
@@ -397,6 +519,8 @@ int RectifierAmp::load_ui(const UiBuilder& builder, int form) {
     builder.closeBox();
     builder.openHorizontalBox("");
     builder.create_selector("rectifier.mode", N_("Mode"));
+    builder.create_selector("rectifier.diodes", N_("Rectifier"));
+    builder.create_selector("rectifier.supply", N_("Power"));
     builder.create_small_rackknob("rectifier.pre", N_("Gain"));
     builder.create_small_rackknob("rectifier.bass", N_("Bass"));
     builder.create_small_rackknob("rectifier.mid", N_("Mid"));
