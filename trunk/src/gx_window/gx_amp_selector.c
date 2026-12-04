@@ -1,3 +1,5 @@
+#include <string.h>
+#include <stdio.h>
 #include "gx_amp_selector.h"
 
 #include <math.h>
@@ -214,6 +216,22 @@ static void cab_icon(int cab, bool selected) {
            x + (column + 0.5f) / cabs[cab].columns * CAB_SIZE * u,
            y + (row + 0.5f) / cabs[cab].rows * CAB_SIZE * u,
            cabs[cab].radius * u, LINE * u);
+}
+
+void gx_text_fit(const char *text, const char *after, float x, float middle,
+                 float width, bool lit) {
+  char fitted[GX_FILE_BYTES + 8];
+  int length = strlen(text);
+  do {
+    snprintf(fitted, sizeof(fitted), "%.*s%s", length, text, after);
+    while (length > 0 && (text[--length] & 0xC0) == 0x80)
+      ;
+  } while (length > 0 && pe_text_width(fitted) > width);
+
+  vec3 color = {0.75f, 0.75f, 0.75f};
+  vec3 dim = {0.12f, 0.12f, 0.12f};
+  pe_text_draw(fitted, lit ? color : dim, x,
+               middle + pe_text_ascent() * 0.36f);
 }
 
 void gx_circle(bool lit, float x, float y, float radius) {

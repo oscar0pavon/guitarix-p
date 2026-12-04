@@ -29,7 +29,9 @@ In this order:
 - [x] Top bar: input, gate, output, meters, mute
 - [x] Bright switch of Crystal Clean, power switch on the lamp
 - [x] Floating Amp and Cab panels: tubes, voicing, mode, cabinet on/off and color
-- [ ] NAM: head color, loading a capture and a cabinet impulse
+- [x] Load NAM captures and cabinet impulses from a file list
+- [ ] NAM head color
+- [ ] Close the file list with Esc
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
 - [ ] Bake textures, compare with the studio window render
@@ -46,7 +48,7 @@ The classic window stays. In this order:
 2. [x] Gigs, with keyboard input for their names
 3. [x] Input, gate, meters and mute
 4. [x] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
-5. [ ] File list drawn with pfonts, then NAM captures and cabinet impulses
+5. [x] File list drawn with pfonts, then NAM captures and cabinet impulses
 6. [ ] Pedals
 7. [ ] Pengine window by default, closing it quits, startup errors visible, delete the studio window
 

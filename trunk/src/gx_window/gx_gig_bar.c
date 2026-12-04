@@ -59,21 +59,9 @@ static float row_top(int row) {
   return (TOP + HEIGHT + GAP + row * HEIGHT) * gx_unit();
 }
 
-//drops characters until text and what follows it fit in width
 static void draw_text(const char *text, const char *after, float x, float y,
                       float width, bool lit) {
-  char fitted[NAME_BYTES + 8];
-  int length = strlen(text);
-  do {
-    snprintf(fitted, sizeof(fitted), "%.*s%s", length, text, after);
-    while (length > 0 && (text[--length] & 0xC0) == 0x80)
-      ;
-  } while (length > 0 && pe_text_width(fitted) > width);
-
-  vec3 color = {0.75f, 0.75f, 0.75f};
-  vec3 dim = {0.12f, 0.12f, 0.12f};
-  pe_text_draw(fitted, lit ? color : dim,
-               x, y + HEIGHT / 2 * gx_unit() + pe_text_ascent() * 0.36f);
+  gx_text_fit(text, after, x, y + HEIGHT / 2 * gx_unit(), width, lit);
 }
 
 static void button(int part, const char *text, bool enabled) {

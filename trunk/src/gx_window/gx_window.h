@@ -45,10 +45,13 @@ enum GxPanel { GX_PANEL_AMP, GX_PANEL_CAB, GX_PANELS };
 typedef struct GxOption {
   int id;
   enum GxPanel panel;
+  //opens something and has no other value to step to
+  bool opens;
   char text[64];
 } GxOption;
 
-enum { GX_OPTIONS_MAX = 6 };
+enum { GX_OPTIONS_MAX = 8 };
+enum { GX_FILES_MAX = 512, GX_FILE_BYTES = 256 };
 enum { GX_CAB_COLORS = 7 };
 
 //the built-in cabinets, in the order of cabinet_models
@@ -69,6 +72,8 @@ typedef struct GxWindowHost {
   void (*toggle)(void *context, enum GxKnobName knob);
   void (*mute)(void *context);
   void (*choose)(void *context, int option, int step);
+  //a name of the shown files, ".." for the folder above
+  void (*pick)(void *context, const char *name);
   //the switches on the faceplate
   void (*power)(void *context);
   void (*bright)(void *context);
@@ -94,6 +99,9 @@ void gx_window_show_mute(bool muted);
 void gx_window_show_options(const GxOption *options, int count,
                             const char *warning);
 //bright is -1 for an amp without that switch
+//opens the file list, a folder's name ending in "/". a NULL title closes it
+void gx_window_show_files(const char *title, const char *const *names,
+                          int count);
 //0 is the cabinet's own covering
 void gx_window_show_cab_color(int color);
 void gx_window_show_switches(bool powered, int bright);

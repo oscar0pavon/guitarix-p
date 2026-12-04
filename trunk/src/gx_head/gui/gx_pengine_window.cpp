@@ -51,7 +51,8 @@ const Binding bindings[GX_KNOB_COUNT] = {
 
 const float no_turn = -1;
 
-enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_COLOR };
+enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_COLOR,
+              OPTION_CAPTURE, OPTION_IMPULSE_FILE, OPTION_IMPULSE };
 
 // highgain.channel counts Clean and Crunch from 1
 const int first_mode = 1;
@@ -61,6 +62,25 @@ const char *const cab_color_names[GX_CAB_COLORS] = {
     "Original", "Black", "White", "Red", "Blue", "Green", "Orange",
 };
 const int warning_milliseconds = 500;
+// NAM loads a few milliseconds after it is asked to
+const int capture_check_milliseconds = 200;
+
+bool has_impulse(gx_engine::GxMachineBase& machine) {
+    const std::string file = gx_studio::impulse_settings(machine).getIRFile();
+    return !file.empty() &&
+        Glib::file_test(gx_studio::impulse_settings(machine).getFullIRPath(),
+                        Glib::FILE_TEST_EXISTS);
+}
+
+bool uses_impulse(gx_engine::GxMachineBase& machine) {
+    return gx_studio::takes_impulse(gx_studio::current_design(machine)) &&
+        machine.get_parameter_value<bool>("jconv_mono.on_off");
+}
+
+bool has_suffix(const std::string& name, const std::string& suffix) {
+    return name.size() > suffix.size() &&
+        Glib::ustring(name.substr(name.size() - suffix.size())).lowercase() == suffix;
+}
 
 int choices(gx_engine::GxMachineBase& machine, const char *id) {
     return machine.get_parameter(id).getUpperAsFloat() + 1;
@@ -87,6 +107,7 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     : machine(machine_), gigs(machine_) {
     selected = no_amp;
     selected_cab = no_cab;
+    browsing = OPTION_CAPTURE;
     requested.connect(sigc::mem_fun(*this, &PengineWindow::apply_requests));
     for (int i = 0; i < GX_KNOB_COUNT; ++i) {
         const GxKnobName knob = static_cast<GxKnobName>(i);
@@ -112,6 +133,10 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     machine.signal_parameter_value<int>("cab.select").connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
     machine.signal_parameter_value<bool>("cab.on_off").connect(
+        sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
+    machine.signal_parameter_value<bool>("jconv_mono.on_off").connect(
+        sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
+    machine.signal_parameter_value<int>(gx_studio::amp_design_id).connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
     show_cab();
     gigs.signal_changed().connect(sigc::mem_fun(*this, &PengineWindow::show_gigs));
@@ -165,7 +190,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
                                &PengineWindow::select_cab,
                                &PengineWindow::load_gig, &PengineWindow::save_gig,
                                &PengineWindow::toggle, &PengineWindow::mute,
-                               &PengineWindow::choose, &PengineWindow::power,
+                               &PengineWindow::choose, &PengineWindow::pick,
+                               &PengineWindow::power,
                                &PengineWindow::bright};
     thread = std::thread([art, host] { gx_window_run(art.c_str(), host); });
 }
@@ -244,6 +270,90 @@ void PengineWindow::choose(void *context, int option, int step) {
     window.requested.emit();
 }
 
+void PengineWindow::pick(void *context, const char *name) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    {
+        std::lock_guard<std::mutex> lock(window.gig_mutex);
+        window.picked = name;
+    }
+    window.requested.emit();
+}
+
+void PengineWindow::browse(int option, const std::string& start) {
+    browsing = option;
+    folder = Glib::file_test(start, Glib::FILE_TEST_IS_DIR) ? start : Glib::get_home_dir();
+    show_files();
+}
+
+void PengineWindow::show_files(const std::string& problem) {
+    const std::string suffix = browsing == OPTION_CAPTURE ? ".nam" : ".wav";
+    std::vector<std::string> folders, files;
+    try {
+        for (const std::string& name : Glib::Dir(folder)) {
+            if (name[0] == '.') {
+                continue;
+            }
+            if (Glib::file_test(Glib::build_filename(folder, name), Glib::FILE_TEST_IS_DIR)) {
+                folders.push_back(name + "/");
+            } else if (has_suffix(name, suffix)) {
+                files.push_back(name);
+            }
+        }
+    } catch (const Glib::FileError& error) {
+        gx_print_warning("window", error.what());
+    }
+    std::sort(folders.begin(), folders.end());
+    std::sort(files.begin(), files.end());
+    if (folder != "/") {
+        folders.insert(folders.begin(), "..");
+    }
+    folders.insert(folders.end(), files.begin(), files.end());
+
+    std::vector<const char*> names;
+    for (const std::string& name : folders) {
+        names.push_back(name.c_str());
+    }
+    const std::string title = problem.empty() ? folder : problem;
+    gx_window_show_files(title.c_str(), names.data(), names.size());
+}
+
+void PengineWindow::open_picked(const std::string& name) {
+    if (name == "..") {
+        folder = Glib::path_get_dirname(folder);
+        show_files();
+        return;
+    }
+    if (name.back() == '/') {
+        folder = Glib::build_filename(folder, name.substr(0, name.size() - 1));
+        show_files();
+        return;
+    }
+    const std::string path = Glib::build_filename(folder, name);
+    if (browsing == OPTION_CAPTURE) {
+        gx_studio::load_capture(machine, path);
+        Glib::signal_timeout().connect_once(
+            sigc::bind(sigc::mem_fun(*this, &PengineWindow::check_capture), name, path),
+            capture_check_milliseconds);
+    } else {
+        gx_studio::load_impulse(machine, path);
+        finish_picked(name, gx_studio::impulse_settings(machine).getFullIRPath() == path);
+    }
+}
+
+void PengineWindow::check_capture(const std::string& name, const std::string& path) {
+    finish_picked(name, machine.get_parameter_value<std::string>("nam.loadfile") == path);
+}
+
+void PengineWindow::finish_picked(const std::string& name, bool loaded) {
+    if (loaded) {
+        gx_window_show_files(nullptr, nullptr, 0);
+        show_options();
+        show_cab();
+    } else {
+        show_files("Cannot load " + name);
+    }
+}
+
 void PengineWindow::power(void *context) {
     PengineWindow& window = *static_cast<PengineWindow*>(context);
     window.power_requested = true;
@@ -270,6 +380,17 @@ void PengineWindow::apply_option(int option, int step) {
     case OPTION_CABINET:
         gx_studio::set_cabinet(machine, !machine.get_parameter_value<bool>("cab.on_off"));
         break;
+    case OPTION_CAPTURE:
+        browse(option, machine.get_parameter_value<std::string>("nam.loadpath"));
+        break;
+    case OPTION_IMPULSE_FILE:
+        browse(option, has_impulse(machine) ?
+               gx_studio::impulse_settings(machine).getIRDir() :
+               machine.get_parameter_value<std::string>("nam.loadpath"));
+        break;
+    case OPTION_IMPULSE:
+        gx_studio::use_impulse(machine, !machine.get_parameter_value<bool>("jconv_mono.on_off"));
+        break;
     case OPTION_COLOR:
         step_choice(machine, cab_color_id, step, GX_CAB_COLORS);
         break;
@@ -280,8 +401,9 @@ void PengineWindow::apply_option(int option, int step) {
 bool PengineWindow::show_options() {
     const gx_studio::AmpDesign& design = gx_studio::current_design(machine);
     std::vector<GxOption> options;
-    const auto add = [&options](Option id, const std::string& text, GxPanel panel = GX_PANEL_AMP) {
-        GxOption option = {id, panel, ""};
+    const auto add = [&options](Option id, const std::string& text,
+                                GxPanel panel = GX_PANEL_AMP, bool opens = false) {
+        GxOption option = {id, panel, opens, ""};
         std::snprintf(option.text, sizeof(option.text), "%s", text.c_str());
         options.push_back(option);
     };
@@ -300,10 +422,23 @@ bool PengineWindow::show_options() {
         add(OPTION_MODE, machine.get_parameter_value<int>("highgain.channel") > first_mode ?
             "Mode: Crunch" : "Mode: Clean");
     }
+    if (design.capture) {
+        const std::string capture = gx_studio::capture_name(machine);
+        add(OPTION_CAPTURE, capture.empty() ? "Load capture..." : capture, GX_PANEL_AMP, true);
+    }
     add(OPTION_CABINET, machine.get_parameter_value<bool>("cab.on_off") ?
         "Cabinet: On" : "Cabinet: Off", GX_PANEL_CAB);
     add(OPTION_COLOR, std::string("Color: ") +
         cab_color_names[machine.get_parameter_value<int>(cab_color_id)], GX_PANEL_CAB);
+    if (gx_studio::takes_impulse(design)) {
+        add(OPTION_IMPULSE_FILE, has_impulse(machine) ?
+            gx_studio::impulse_settings(machine).getIRFile() : "Load impulse...",
+            GX_PANEL_CAB, true);
+        if (has_impulse(machine)) {
+            add(OPTION_IMPULSE, machine.get_parameter_value<bool>("jconv_mono.on_off") ?
+                "Impulse: On" : "Impulse: Off", GX_PANEL_CAB);
+        }
+    }
     const std::string others = tubes ? gx_studio::active_replacements(machine) : "";
     gx_window_show_options(options.data(), options.size(),
                            others.empty() ? "" : ("Also in the chain: " + others).c_str());
@@ -356,11 +491,15 @@ void PengineWindow::apply_requests() {
         machine.set_state(machine.get_state() == gx_engine::kEngineOff ?
                           gx_engine::kEngineOn : gx_engine::kEngineOff);
     }
-    std::string load, save;
+    std::string load, save, file;
     {
         std::lock_guard<std::mutex> lock(gig_mutex);
         load.swap(gig_to_load);
         save.swap(gig_to_save);
+        file.swap(picked);
+    }
+    if (!file.empty()) {
+        open_picked(file);
     }
     if (!load.empty()) {
         gigs.load(load);
@@ -434,7 +573,8 @@ void PengineWindow::show_amp() {
 }
 
 void PengineWindow::show_cab() {
-    gx_window_show_cab(gx_studio::selected_cabinet(machine));
+    gx_window_show_cab(uses_impulse(machine) ?
+                       GX_CAB_COUNT : gx_studio::selected_cabinet(machine));
 }
 
 void PengineWindow::enable_knobs() {

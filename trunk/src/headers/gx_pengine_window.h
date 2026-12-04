@@ -51,6 +51,10 @@ private:
     std::mutex gig_mutex;
     std::string gig_to_load;
     std::string gig_to_save;
+    std::string picked;
+    // what the file list shows
+    int browsing;
+    std::string folder;
     std::thread thread;
 
     static void turn(void *context, GxKnobName knob, float position);
@@ -61,6 +65,12 @@ private:
     static void toggle(void *context, GxKnobName knob);
     static void mute(void *context);
     static void choose(void *context, int option, int step);
+    static void pick(void *context, const char *name);
+    void browse(int option, const std::string& start);
+    void show_files(const std::string& problem = "");
+    void open_picked(const std::string& name);
+    void finish_picked(const std::string& name, bool loaded);
+    void check_capture(const std::string& name, const std::string& path);
     static void power(void *context);
     static void bright(void *context);
     void apply_option(int option, int step);

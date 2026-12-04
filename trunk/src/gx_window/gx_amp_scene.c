@@ -18,9 +18,12 @@
 #include <pengine/renderer/shadow.h>
 #include <pengine/renderer/uniform_buffer.h>
 #include <pengine/text.h>
+#include <pfonts/pfonts.h>
+#include <pfonts/vulkan.h>
 
 #include "gx_amp_selector.h"
 #include "gx_faceplate.h"
+#include "gx_file_list.h"
 #include "gx_options.h"
 #include "gx_gig_bar.h"
 #include "gx_top_bar.h"
@@ -105,6 +108,11 @@ void gx_window_show_cab_color(int color) {
 }
 static char label_font[1024];
 static int label_pixels;
+//the names on the head grow with it, the flat controls only with the window
+static PFontsFont *name_font;
+static int ui_pixels;
+//in gx_unit()
+#define UI_TEXT 13.0f
 
 static _Atomic float positions[GX_KNOB_COUNT];
 static const char *const knob_names[GX_KNOB_COUNT] = {
@@ -131,7 +139,8 @@ static int current_cab(PModel *models[2]) {
   int cab = gx_view() == GX_VIEW_GIG ? atomic_load(&shown_cab) : -1;
   if (cab < 0)
     return 0;
-  int shape = gx_cab_shape(cab);
+  //an impulse has no model of its own and stands as a 4x12
+  int shape = cab == GX_CAB_COUNT ? GX_CAB_SLANT : gx_cab_shape(cab);
   models[0] = &cab_models[shape];
   models[1] = &covers[shape][atomic_load(&cab_color)];
   return 2;
@@ -365,6 +374,7 @@ static void draw_labels(PRenderTarget *target, const Amp *amp,
   bool light = gx_amp_has_dark_plate(atomic_load(&shown_amp));
   int turning = gx_knob_input_turning();
   pe_text_begin(command, target, image_index);
+  PFontsFont *flat_font = pfonts_use_font(name_font);
   for (int i = 0; i < amp->knob_count; i++) {
     vec3 anchor;
     glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
@@ -385,15 +395,28 @@ static void draw_labels(PRenderTarget *target, const Amp *amp,
   }
   gx_faceplate_draw(light ? light_ink : dark_ink,
                     light ? faded_light : faded_dark);
+  pfonts_use_font(flat_font);
   gx_options_draw();
+  gx_file_list_draw();
   gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
   gx_top_bar_draw();
   gx_gig_bar_draw();
   pe_text_end();
 }
 
-//a glyph is rasterized at the size it is drawn at, so a window of another size
-//needs the font loaded again
+//a glyph is rasterized at the size it is drawn at, so another size needs the
+//font loaded again
+static void load_fonts(int flat, int names) {
+  pe_text_shutdown();
+  pfonts_close_font(name_font);
+  name_font = NULL;
+  if (!pe_text_init(label_font, flat) ||
+      !(name_font = pfonts_open_font(label_font, names)))
+    fprintf(stderr, "pengine window: no text without %s\n", label_font);
+  ui_pixels = flat;
+  label_pixels = names;
+}
+
 void gx_amp_scene_update(void) {
   if (!loaded)
     return;
@@ -410,13 +433,15 @@ void gx_amp_scene_update(void) {
   window_point(view_projection, top, high);
 
   int pixels = (int)lroundf(low[1] - high[1]);
-  if (pixels < 1 || pixels == label_pixels)
-    return;
+  int flat = (int)lroundf(UI_TEXT * gx_unit());
+  if (pixels >= 1 && flat >= 1 &&
+      (pixels != label_pixels || flat != ui_pixels))
+    load_fonts(flat, pixels);
 
-  pe_text_shutdown();
-  if (!pe_text_init(label_font, pixels))
-    fprintf(stderr, "pengine window: no knob names without %s\n", label_font);
-  label_pixels = pixels;
+  //pengine syncs the atlas of the font in use, which is the flat one
+  PFontsFont *flat_font = pfonts_use_font(name_font);
+  pfonts_vulkan_sync_atlas();
+  pfonts_use_font(flat_font);
 }
 
 static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,

@@ -18,6 +18,10 @@ void gx_circle(bool lit, float x, float y, float radius);
 //a filled dark circle
 void gx_cover(float x, float y, float radius);
 
+//text drawn from x, in the middle of a row, cut to the width it has
+void gx_text_fit(const char *text, const char *after, float x, float middle,
+                 float width, bool lit);
+
 enum GxView gx_view(void);
 void gx_show_view(enum GxView view);
 int gx_view_button_at(float x, float y);

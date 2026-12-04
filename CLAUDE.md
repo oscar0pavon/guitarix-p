@@ -21,7 +21,7 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
 - `gx_amp_scene.c` draws the amp. It looks through right handed matrices of its own, because the models are Z up and face -Y.
 - `tools/export_studio_models.py` writes the `studio3d_*` files in `src/gx_head/builder` (heads, knobs, a layout per amp, light panorama) from the shapes in `render_studio_art.py`. Materials are flat: nothing is baked yet. Run `blender -b -P tools/export_studio_models.py -- src/gx_head/builder`.
-- Knob names are drawn with pfonts (`pengine/text.h`) over the models; the font is loaded again when the window size changes them. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
+- Knob names are drawn with pfonts (`pengine/text.h`) over the models; there are two fonts, one for the flat controls that follows the window and one for the names on the head that follows its size, loaded again when either changes. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head follow `head_controls` in `gx_knob_panel.cpp`.
 - A gig is a preset in the bank `Gigs` (`gx_gigs.cpp`). Presets skip `ui.studio_gain` and `ui.studio_output`, so a gig keeps them in `ui.gig_gain` and `ui.gig_output`; only `Gigs::load` reads those. `gx_gig_bar.c` draws the controls and takes typed text through `pe_input_text`.
@@ -30,6 +30,8 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - The lamp and Bright are clicked on the faceplate (`gx_faceplate.c`); the logic is `toggle_power` and `toggle_bright` in `gx_amp_design.cpp`.
 - A cabinet is two models: `studio3d_cab_<shape>` and `studio3d_cover_<shape>_<color>` (covering and piping). `ui.gig_cab_color` picks the color, 0 for its own. `CAB_COLORS` in the export script follows `cab_color_names`.
 - A model of a single material has no parts in pengine and `load_model` rejects it; the window then draws nothing and says which file on stderr.
+- `gx_file_list.c` is the file browser. The window only shows names; the host lists the folder and loads what `pick` names. NAM loads on a timer, so `check_capture` looks at `nam.loadfile` later.
+- `gx_window_show_cab(GX_CAB_COUNT)` means an impulse is the cabinet: a 4x12 with no icon selected.
 - Two views, `GxView`: the head alone and the gig. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet row only exists in the gig view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.

@@ -9,6 +9,7 @@
 
 #include "gx_amp_scene.h"
 #include "gx_amp_selector.h"
+#include "gx_file_list.h"
 
 //in gx_unit()
 #define LEFT 14.0f
@@ -36,6 +37,7 @@ void gx_window_show_options(const GxOption *shown, int shown_count,
   for (int i = 0; i < shown_count && i < GX_OPTIONS_MAX; i++) {
     next[i].id = shown[i].id;
     next[i].panel = shown[i].panel;
+    next[i].opens = shown[i].opens;
     snprintf(next[i].text, sizeof(next[i].text), "%s", shown[i].text);
   }
 
@@ -110,9 +112,15 @@ static void draw_panel(int panel) {
       continue;
     float left = LEFT + PADDING, top = row_top(row++);
     box(left, top, WIDTH, HEIGHT);
-    text_at("<", color, left + 10, top);
-    text_at(">", color, left + WIDTH - 18, top);
-    centred(options[i].text, color, left, WIDTH, top);
+    if (!options[i].opens) {
+      text_at("<", color, left + 10, top);
+      text_at(">", color, left + WIDTH - 18, top);
+    }
+    float room = (WIDTH - 2 * ARROW) * u;
+    float indent = (room - pe_text_width(options[i].text)) / 2;
+    gx_text_fit(options[i].text, "",
+                (left + ARROW) * u + (indent > 0 ? indent : 0),
+                (top + HEIGHT / 2) * u, room, true);
   }
 }
 
@@ -135,7 +143,8 @@ void gx_options_draw(void) {
   }
   if (warning[0])
     text_at(warning, amber, LEFT, TOP + HEIGHT + GAP);
-  if (open >= 0)
+  //the file list stands where the panel is
+  if (open >= 0 && !gx_file_list_open())
     draw_panel(open);
   pthread_mutex_unlock(&lock);
 }
@@ -145,11 +154,13 @@ bool gx_options_click(const GxWindowHost *host, float x, float y) {
     if (inside(x, y, button_left(panel), TOP, BUTTON_WIDTH, HEIGHT)) {
       atomic_store(&open_panel,
                    atomic_load(&open_panel) == panel ? -1 : panel);
+      gx_window_show_files(NULL, NULL, 0);
       gx_amp_scene_changed();
       return true;
     }
 
   int open = atomic_load(&open_panel), chosen = -1;
+  bool opens = false;
   if (open < 0)
     return false;
 
@@ -158,8 +169,10 @@ bool gx_options_click(const GxWindowHost *host, float x, float y) {
   bool taken = inside(x, y, LEFT, PANEL_TOP, width, panel_height(open));
   for (int i = 0, row = 0; i < count; i++)
     if (options[i].panel == (enum GxPanel)open &&
-        inside(x, y, LEFT + PADDING, row_top(row++), WIDTH, HEIGHT))
+        inside(x, y, LEFT + PADDING, row_top(row++), WIDTH, HEIGHT)) {
       chosen = options[i].id;
+      opens = options[i].opens;
+    }
   pthread_mutex_unlock(&lock);
 
   if (inside(x, y, LEFT + width - ARROW - PADDING, PANEL_TOP, ARROW + PADDING,
@@ -169,6 +182,6 @@ bool gx_options_click(const GxWindowHost *host, float x, float y) {
   }
   if (chosen >= 0)
     host->choose(host->context, chosen,
-                 x < (LEFT + PADDING + ARROW) * gx_unit() ? -1 : 1);
+                 !opens && x < (LEFT + PADDING + ARROW) * gx_unit() ? -1 : 1);
   return taken;
 }
