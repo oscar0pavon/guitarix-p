@@ -131,6 +131,7 @@ void select_high_gain(gx_engine::GxMachineBase& machine, const AmpDesign& design
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
+    select(machine, "highgain.channel", design.rhythm ? "clean" : "lead");
     select(machine, "highgain.pp", "pre");
     machine.set_parameter_value("highgain.position", 20);
     machine.set_parameter_value("highgain.on_off", true);
@@ -145,6 +146,32 @@ const char *const nam_color_id = "ui.studio_nam_color";
 const char *const impulse_id = "ui.studio_impulse";
 const float impulse_trim = 0;
 const float thick_voicing_trim = 1.5;
+const float crunch_trim = -3;
+
+namespace {
+
+float channel_trim(gx_engine::GxMachineBase& machine) {
+    const AmpDesign& design = current_design(machine);
+    if (!design.high_gain) {
+        return 0;
+    }
+    if (design.rhythm) {
+        const int channel = machine.get_parameter_value<int>("highgain.channel");
+        return channel == 2 ? crunch_trim : 0;
+    }
+    return machine.get_parameter_value<int>("highgain.voicing") ? thick_voicing_trim : 0;
+}
+
+int color_of(const AmpDesign& design) {
+    for (size_t i = 0; i < cabinet_colors.size(); ++i) {
+        if (std::string(cabinet_colors[i].key) == design.key) {
+            return i;
+        }
+    }
+    return cabinet_colors.size() - 1;
+}
+
+} // namespace
 
 const std::vector<CabinetColor> nam_colors = {
     {"Black",  "nam_black"},
@@ -161,6 +188,7 @@ const std::vector<CabinetColor> cabinet_colors = {
     {"Tweed", "blues"},
     {"Cream", "rock"},
     {"Red", "metal"},
+    {"Black", "rhythm"},
 };
 
 const std::vector<AmpDesign> amp_designs = {
@@ -188,6 +216,10 @@ const std::vector<AmpDesign> amp_designs = {
      {0.0, 1.0}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.90, 0.90,
      {false, 0.35}, {false, 0.5},
      -1.4, true, true, light_ink, {1.0, 0.12, 0.06}, false, true},
+    {"rhythm", "Combo Rhythm", "noamp", "JCM-800", "1x12",
+     {0.0, 1.0}, {0.0, 0.0}, 0.4, 0, 0.50, 0.50, 0.60, 0.50,
+     {false, 0.35}, {false, 0.5},
+     -1.4, false, true, dark_ink, {1.0, 0.55, 0.05}, false, true, true},
 };
 
 std::string head_artwork(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
@@ -270,9 +302,7 @@ void match_level(gx_engine::GxMachineBase& machine) {
                                 (current_design(machine).capture &&
                                  machine.get_parameter_value<bool>("jconv_mono.on_off") ?
                                  impulse_trim : 0) +
-                                (current_design(machine).high_gain &&
-                                 machine.get_parameter_value<int>("highgain.voicing") ?
-                                 thick_voicing_trim : 0) +
+                                channel_trim(machine) +
                                 current_design(machine).level +
                                 machine.get_parameter_value<float>(studio_output_id));
 }
@@ -336,8 +366,7 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
         machine.set_parameter_value("nam.output", 0.0f);
         machine.set_parameter_value("nam.on_off", true);
     } else {
-        machine.set_parameter_value(cabinet_color_id,
-                                    std::min<int>(index, cabinet_colors.size() - 1));
+        machine.set_parameter_value(cabinet_color_id, color_of(design));
     }
     if (design.high_gain) {
         select_high_gain(machine, design);

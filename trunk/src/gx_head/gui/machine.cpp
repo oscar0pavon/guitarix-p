@@ -258,10 +258,10 @@ GxMachine::GxMachine(gx_system::CmdlineOptions& options_):
     up.signal_changed().connect(
         sigc::mem_fun(this, &GxMachineBase::tuner_switch));
     pmap.reg_non_midi_par("system.show_tuner", (bool*)0, false);
-    pmap.reg_non_midi_par("ui.studio_amp", (int*)0, true, 2, 0, 5);
+    pmap.reg_non_midi_par("ui.studio_amp", (int*)0, true, 2, 0, 6);
     pmap.reg_non_midi_par("ui.studio_nam_color", (int*)0, true, 0, 0, 5);
     pmap.reg_non_midi_par("ui.studio_impulse", (bool*)0, true);
-    pmap.reg_non_midi_par("ui.studio_cabinet_color", (int*)0, true, 2, 0, 3);
+    pmap.reg_non_midi_par("ui.studio_cabinet_color", (int*)0, true, 2, 0, 4);
     pmap.reg_non_midi_par("ui.studio_gain", (float*)0, false, 0.5, 0.0, 1.0, 0.01);
     pmap.reg_non_midi_par("ui.studio_output", (float*)0, false, 0.0, -20.0, 20.0, 0.1);
     pmap.reg_non_midi_par("system.stick_tuner", (bool*)0, false);

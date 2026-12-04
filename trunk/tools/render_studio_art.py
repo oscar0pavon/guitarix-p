@@ -280,6 +280,8 @@ STYLES = {
                  plate=(0.62, 0.45, 0.19), cloth=(0.20, 0.15, 0.08), thread=(0.035, 0.03, 0.025), jewel=(0.18, 0.005, 0.005)),
     "metal": dict(name="MODERN METAL", covering=(0.006, 0.006, 0.007), piping=(0.25, 0.008, 0.006),
                   plate=(0.025, 0.025, 0.028), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005)),
+    "rhythm": dict(name="COMBO RHYTHM", covering=(0.009, 0.009, 0.010), piping=(0.55, 0.55, 0.57),
+                   plate=(0.55, 0.56, 0.58), cloth=(0.035, 0.035, 0.038), thread=(0.011, 0.011, 0.012), jewel=(0.2, 0.06, 0.002)),
 }
 
 
@@ -385,6 +387,7 @@ KNOBS = {
     "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
     "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
     "metal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
+    "rhythm": dict(skirt=(0.008, 0.008, 0.009), body=(0.55, 0.56, 0.58), metal=1.0, ridges=36),
     "nam": dict(skirt=(0.008, 0.008, 0.009), body=(0.62, 0.63, 0.66), metal=1.0, ridges=30),
 }
 
@@ -499,18 +502,24 @@ def render_canvas(path, build, argument, size=(CANVAS_W, CANVAS_H)):
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     output = os.path.abspath(arguments[0])
-    wanted = arguments[1:] or ["knob", "head", "front", "speakers", "pedal"]
+    parts = ["knob", "head", "front", "speakers", "pedal"]
+    wanted = [a for a in arguments[1:] if a in parts] or parts
+    only = [a for a in arguments[1:] if a not in parts]
+
+    def selected(keys):
+        return [key for key in keys if not only or key in only]
+
     if "knob" in wanted:
-        for key in [*STYLES, "nam"]:
+        for key in selected([*STYLES, "nam"]):
             render_knob_strip(os.path.join(output, f"studio_knob_{key}.png"), key)
     for part, build, variants in (("head", build_head, {**STYLES, **NAM_STYLES}), ("front", build_front, {**STYLES, **NAM_STYLES}),
                                   ("speakers", build_speakers, {key: key for key in SPEAKERS})):
         if part in wanted:
-            for key, variant in variants.items():
-                render_canvas(os.path.join(output, f"studio_{part}_{key}.png"), build, variant)
+            for key in selected(variants):
+                render_canvas(os.path.join(output, f"studio_{part}_{key}.png"), build, variants[key])
     if "pedal" in wanted:
-        for key, color in PEDALS.items():
-            render_canvas(os.path.join(output, f"studio_pedal_{key}.png"), build_pedal, color, (190, 380))
+        for key in selected(PEDALS):
+            render_canvas(os.path.join(output, f"studio_pedal_{key}.png"), build_pedal, PEDALS[key], (190, 380))
 
 
 main()

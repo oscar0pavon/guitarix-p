@@ -59,6 +59,8 @@ private:
     Gtk::ComboBoxText model_box;
     Gtk::Label voicing_label;
     Gtk::ComboBoxText voicing_box;
+    Gtk::Label mode_label;
+    Gtk::ComboBoxText mode_box;
     Gtk::Label replacement_label;
     Gtk::Button capture_button;
     Gtk::Label capture_label;
@@ -86,7 +88,7 @@ private:
     void choose_amp(int index);
     void show_current_amp();
     void build_model_bar();
-    void bind_choice(Gtk::ComboBoxText& box, const char *id);
+    void bind_choice(Gtk::ComboBoxText& box, const char *id, int first = 0);
     void build_cabinet_bar();
     void choose_capture();
     bool has_impulse();

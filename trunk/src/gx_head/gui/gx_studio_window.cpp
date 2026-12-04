@@ -68,6 +68,7 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       model_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_label("Tubes"),
       voicing_label("Voicing"),
+      mode_label("Mode"),
       capture_button("Load .nam file"),
       cabinet_check("Cabinet on"),
       impulse_button("Load cabinet .wav"),
@@ -214,6 +215,11 @@ void StudioWindow::build_model_bar() {
     }
     model_bar.pack_start(voicing_label, Gtk::PACK_SHRINK);
     model_bar.pack_start(voicing_box, Gtk::PACK_SHRINK);
+    for (const char *name : {"Clean", "Crunch"}) {
+        mode_box.append(name);
+    }
+    model_bar.pack_start(mode_label, Gtk::PACK_SHRINK);
+    model_bar.pack_start(mode_box, Gtk::PACK_SHRINK);
     model_bar.pack_start(replacement_label, Gtk::PACK_SHRINK, 12);
     model_bar.pack_start(capture_button, Gtk::PACK_SHRINK);
     model_bar.pack_start(capture_label, Gtk::PACK_SHRINK);
@@ -225,6 +231,7 @@ void StudioWindow::build_model_bar() {
 
     bind_choice(model_box, model_id);
     bind_choice(voicing_box, "highgain.voicing");
+    bind_choice(mode_box, "highgain.channel", 1);
 }
 
 void StudioWindow::build_cabinet_bar() {
@@ -270,13 +277,15 @@ void StudioWindow::build_cabinet_bar() {
     bind_choice(color_box, cabinet_color_id);
 }
 
-void StudioWindow::bind_choice(Gtk::ComboBoxText& box, const char *id) {
-    box.set_active(machine.get_parameter_value<int>(id));
-    box.signal_changed().connect([this, &box, id]() {
-        machine.set_parameter_value(id, box.get_active_row_number());
+void StudioWindow::bind_choice(Gtk::ComboBoxText& box, const char *id, int first) {
+    box.set_active(machine.get_parameter_value<int>(id) - first);
+    box.signal_changed().connect([this, &box, id, first]() {
+        if (box.get_active_row_number() >= 0) {
+            machine.set_parameter_value(id, box.get_active_row_number() + first);
+        }
     });
-    machine.signal_parameter_value<int>(id).connect([&box](int value) {
-        box.set_active(value);
+    machine.signal_parameter_value<int>(id).connect([&box, first](int value) {
+        box.set_active(value - first);
     });
 }
 
@@ -335,8 +344,11 @@ void StudioWindow::show_capture_controls() {
     const bool tubes = !capture && !current_design(machine).high_gain;
     model_label.set_visible(tubes);
     model_box.set_visible(tubes);
-    voicing_label.set_visible(current_design(machine).high_gain);
-    voicing_box.set_visible(current_design(machine).high_gain);
+    const AmpDesign& design = current_design(machine);
+    voicing_label.set_visible(design.high_gain && !design.rhythm);
+    voicing_box.set_visible(design.high_gain && !design.rhythm);
+    mode_label.set_visible(design.rhythm);
+    mode_box.set_visible(design.rhythm);
     color_box.set_visible(!capture);
     capture_button.set_visible(capture);
     capture_label.set_visible(capture);
