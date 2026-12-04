@@ -31,6 +31,8 @@ enum GxKnobName {
 
 //the amps, in the order of amp_designs
 enum { GX_AMP_COUNT = 7 };
+//the built-in cabinets, in the order of cabinet_models
+enum { GX_CAB_COUNT = 12 };
 
 /* What the window asks of its host. All are called from a thread of the
  * window. position runs from 0 to 1. */
@@ -39,6 +41,7 @@ typedef struct GxWindowHost {
   void (*turn)(void *context, enum GxKnobName knob, float position);
   void (*reset)(void *context, enum GxKnobName knob);
   void (*select)(void *context, int amp);
+  void (*select_cab)(void *context, int cab);
 } GxWindowHost;
 
 /* Opens the window and returns once it is closed. art_directory holds the
@@ -50,6 +53,8 @@ void gx_window_run(const char *art_directory, GxWindowHost host);
 void gx_window_show_knob(enum GxKnobName knob, float position, float value);
 void gx_window_enable_knob(enum GxKnobName knob, bool enabled);
 void gx_window_show_amp(int amp);
+//-1 for none of the built-in ones
+void gx_window_show_cab(int cab);
 void gx_window_close(void);
 
 #ifdef __cplusplus

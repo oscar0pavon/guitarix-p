@@ -6,7 +6,6 @@ In this order:
 2. [x] Test loading a cabinet impulse (`.wav`) and match its level
 3. [ ] Offer the cabinet impulse on the tube amps (High Gain, Combo Rhythm and NAM Capture have it)
 4. [ ] Bring High Gain closer to the capture, guided by step 1
-5. [ ] Studio presets with Save and Save As
 
 ## Pengine window
 - [x] Empty window opened by `guitarix --pengine`
@@ -17,13 +16,16 @@ In this order:
 - [x] Dim the knobs of a switched off tone stack or presence
 - [ ] Switch them by clicking the name
 - [x] Amp selector, the head and its knobs follow the selected amp
-- [ ] Top bar: input, gate, presets, output
+- [x] Cabinet selector
+- [ ] Gigs: save and load a head, cabinet and knobs under a name (one gig is one sound; they replace presets)
+- [ ] 3D cabinet under the head
+- [ ] Own `.wav` cabinets in the selector
+- [ ] Top bar: input, gate, output
 - [ ] Bright switch of Crystal Clean, power switch on the lamp
 - [ ] NAM: cabinet color, loading a capture and a cabinet impulse
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
 - [ ] Bake textures and ambient occlusion, compare with the studio window render
-- [ ] Classic Rock cabinet
 - [ ] Interface to read and set parameters and read the meters
 - [ ] Draw only when something changes, or follow vsync (it sleeps 16 ms per frame now)
 - [ ] Reopen after closing it
@@ -35,13 +37,6 @@ In this order:
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
 - [ ] Check noise and feedback on Modern Metal
 - [ ] Compressor, chorus or phaser, delay and reverb
-
-## Studio presets
-- [ ] Own `Studio` bank with one factory preset per amp
-- [ ] Save and Save As in the top bar
-- [ ] A preset holds amp, tubes, tone stack, cabinet, color, gate and knobs
-- [ ] Keep Input and Output fixed when switching (proposed, not decided)
-- [ ] List only Studio presets in the studio window, old banks stay in Classic view
 
 ## High Gain amp
 - [ ] Judge Combo Rhythm (clean and crunch) by ear

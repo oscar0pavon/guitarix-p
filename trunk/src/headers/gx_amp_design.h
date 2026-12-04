@@ -89,6 +89,9 @@ const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& mac
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
 bool takes_impulse(const AmpDesign& design);
+// index in the built-in cabinets, -1 while none of them is in use
+int selected_cabinet(gx_engine::GxMachineBase& machine);
+void choose_cabinet(gx_engine::GxMachineBase& machine, int index);
 void match_level(gx_engine::GxMachineBase& machine);
 void apply_gain(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);

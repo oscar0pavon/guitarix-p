@@ -10,16 +10,17 @@
 
 #include "gx_window.h"
 
-//sizes in the units of a window 1100 wide and 1080 high
-#define CELL_WIDTH 76.0f
-#define ICON_WIDTH 66.0f
-#define HEAD_HEIGHT 30.0f
-#define CABINET_HEIGHT 38.0f
-#define GAP 4.0f
-#define BOTTOM_MARGIN 22.0f
+//sizes in the units of a window 1220 wide and 1080 high
+#define HEAD_CELL 76.0f
+#define HEAD_WIDTH 66.0f
+#define HEAD_HEIGHT 32.0f
+#define CAB_CELL 100.0f
+#define CAB_SIZE 48.0f
+#define CAPTION_BASELINE 14.0f
+#define CAB_BOTTOM 36.0f
+#define HEAD_BOTTOM (CAB_BOTTOM + CAB_SIZE + 22.0f)
 #define LINE 2.5f
-#define SPEAKER_RADIUS 12.0f
-#define NAME_RISE 14.0f
+#define NAME_RISE 10.0f
 
 //as amp_designs: what the art is called, the name shown and the faceplate
 static const struct {
@@ -33,6 +34,19 @@ static const struct {
     {"rhythm", "Combo Rhythm", false},
 };
 
+//as cabinet_models: the name and its speakers
+static const struct {
+  const char *name;
+  int columns, rows;
+  float radius;
+} cabs[GX_CAB_COUNT] = {
+    {"4x12", 2, 2, 10},      {"2x12", 2, 1, 10},   {"1x12", 1, 1, 16},
+    {"4x10", 2, 2, 8},       {"2x10", 2, 1, 8},    {"High Gain", 2, 2, 10},
+    {"Twin", 2, 1, 10},      {"Bassman", 2, 2, 8}, {"Marshall", 2, 2, 10},
+    {"AC-30", 2, 1, 10},     {"Princeton", 1, 1, 16},
+    {"A2", 1, 1, 16},
+};
+
 static const PColor white = {0.75f, 0.75f, 0.75f};
 static const PColor black = {0.004f, 0.004f, 0.004f};
 
@@ -41,18 +55,30 @@ const char *gx_amp_key(int amp) { return amps[amp].key; }
 bool gx_amp_has_dark_plate(int amp) { return amps[amp].dark_plate; }
 
 static float unit(void) {
-  return fminf(pe_window_width / 1100.0f, pe_window_height / 1080.0f);
+  return fminf(pe_window_width / 1220.0f, pe_window_height / 1080.0f);
 }
 
-static float left_of(int amp) {
+//the left edge of an icon in a centred row of cells
+static float left_of(int index, int count, float cell, float width) {
   return pe_window_width / 2.0f +
-         (amp - GX_AMP_COUNT / 2.0f) * CELL_WIDTH * unit() +
-         (CELL_WIDTH - ICON_WIDTH) / 2 * unit();
+         ((index - count / 2.0f) * cell + (cell - width) / 2) * unit();
 }
 
-static float top(void) {
-  return pe_window_height -
-         (BOTTOM_MARGIN + HEAD_HEIGHT + GAP + CABINET_HEIGHT) * unit();
+static float top_of(float bottom, float height) {
+  return pe_window_height - (bottom + height) * unit();
+}
+
+static int icon_at(float x, float y, int count, float cell, float width,
+                   float bottom, float height) {
+  float top = top_of(bottom, height);
+  if (y < top || y > top + height * unit())
+    return -1;
+  for (int i = 0; i < count; i++) {
+    float left = left_of(i, count, cell, width);
+    if (x >= left && x <= left + width * unit())
+      return i;
+  }
+  return -1;
 }
 
 static void rect(PColor color, float x, float y, float width, float height) {
@@ -78,7 +104,7 @@ static void ring(PColor color, float x, float y, float radius, float line) {
 
 //each head has its own grille, to tell the icons apart
 static void grille(int amp, PColor color, float x, float y, float u) {
-  float width = ICON_WIDTH - 12, height = HEAD_HEIGHT - 10;
+  float width = HEAD_WIDTH - 12, height = HEAD_HEIGHT - 10;
   x += 6 * u;
   y += 5 * u;
 
@@ -119,43 +145,62 @@ static void grille(int amp, PColor color, float x, float y, float u) {
   }
 }
 
-static void icon(int amp, bool selected) {
-  float u = unit(), line = LINE * u;
-  float x = left_of(amp), y = top();
-  float cabinet = y + (HEAD_HEIGHT + GAP) * u;
-  PColor ink = selected ? black : white;
+static void box(bool selected, float x, float y, float width, float height) {
+  if (selected)
+    rect(white, x, y, width, height);
+  else
+    outline(white, x, y, width, height, LINE * unit());
+}
 
-  if (selected) {
-    rect(white, x, y, ICON_WIDTH * u, HEAD_HEIGHT * u);
-    rect(white, x, cabinet, ICON_WIDTH * u, CABINET_HEIGHT * u);
-  } else {
-    outline(white, x, y, ICON_WIDTH * u, HEAD_HEIGHT * u, line);
-    outline(white, x, cabinet, ICON_WIDTH * u, CABINET_HEIGHT * u, line);
-  }
+static void head_icon(int amp, bool selected) {
+  float u = unit();
+  float x = left_of(amp, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH);
+  float y = top_of(HEAD_BOTTOM, HEAD_HEIGHT);
+  box(selected, x, y, HEAD_WIDTH * u, HEAD_HEIGHT * u);
+  grille(amp, selected ? black : white, x, y, u);
+}
 
-  grille(amp, ink, x, y, u);
-  for (int speaker = 0; speaker < 2; speaker++)
-    ring(ink, x + (speaker ? 0.73f : 0.27f) * ICON_WIDTH * u,
-         cabinet + CABINET_HEIGHT / 2 * u, SPEAKER_RADIUS * u, line);
+static void cab_icon(int cab, bool selected) {
+  float u = unit();
+  float x = left_of(cab, GX_CAB_COUNT, CAB_CELL, CAB_SIZE);
+  float y = top_of(CAB_BOTTOM, CAB_SIZE);
+  box(selected, x, y, CAB_SIZE * u, CAB_SIZE * u);
+
+  for (int row = 0; row < cabs[cab].rows; row++)
+    for (int column = 0; column < cabs[cab].columns; column++)
+      ring(selected ? black : white,
+           x + (column + 0.5f) / cabs[cab].columns * CAB_SIZE * u,
+           y + (row + 0.5f) / cabs[cab].rows * CAB_SIZE * u,
+           cabs[cab].radius * u, LINE * u);
 }
 
 int gx_amp_selector_at(float x, float y) {
-  float u = unit();
-  if (y < top() || y > top() + (HEAD_HEIGHT + GAP + CABINET_HEIGHT) * u)
-    return -1;
-  for (int amp = 0; amp < GX_AMP_COUNT; amp++)
-    if (x >= left_of(amp) && x <= left_of(amp) + ICON_WIDTH * u)
-      return amp;
-  return -1;
+  return icon_at(x, y, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH, HEAD_BOTTOM,
+                 HEAD_HEIGHT);
 }
 
-void gx_amp_selector_draw(int selected) {
-  for (int amp = 0; amp < GX_AMP_COUNT; amp++)
-    icon(amp, amp == selected);
+int gx_cab_selector_at(float x, float y) {
+  return icon_at(x, y, GX_CAB_COUNT, CAB_CELL, CAB_SIZE, CAB_BOTTOM, CAB_SIZE);
+}
+
+static void centred_text(const char *text, float centre, float baseline) {
+  vec3 color = {white.r, white.g, white.b};
+  pe_text_draw(text, color, centre - pe_text_width(text) / 2, baseline);
+}
+
+void gx_amp_selector_draw(int amp, int cab) {
+  for (int i = 0; i < GX_AMP_COUNT; i++)
+    head_icon(i, i == amp);
+  for (int i = 0; i < GX_CAB_COUNT; i++)
+    cab_icon(i, i == cab);
 
   int hovered = gx_amp_selector_at(mouse.x, mouse.y);
-  const char *name = amps[hovered >= 0 ? hovered : selected].name;
-  vec3 color = {white.r, white.g, white.b};
-  pe_text_draw(name, color, (pe_window_width - pe_text_width(name)) / 2,
-               top() - NAME_RISE * unit());
+  centred_text(amps[hovered >= 0 ? hovered : amp].name, pe_window_width / 2.0f,
+               top_of(HEAD_BOTTOM, HEAD_HEIGHT) - NAME_RISE * unit());
+
+  for (int i = 0; i < GX_CAB_COUNT; i++)
+    centred_text(cabs[i].name,
+                 left_of(i, GX_CAB_COUNT, CAB_CELL, CAB_SIZE) +
+                     CAB_SIZE / 2 * unit(),
+                 pe_window_height - CAPTION_BASELINE * unit());
 }

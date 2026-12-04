@@ -48,12 +48,14 @@ const Binding bindings[GX_KNOB_COUNT] = {
 
 const float no_turn = -1;
 const int no_amp = -1;
+const int no_cab = -1;
 
 } // namespace
 
 PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     : machine(machine_) {
     selected = no_amp;
+    selected_cab = no_cab;
     requested.connect(sigc::mem_fun(*this, &PengineWindow::apply_requests));
     for (int i = 0; i < GX_KNOB_COUNT; ++i) {
         const GxKnobName knob = static_cast<GxKnobName>(i);
@@ -75,13 +77,19 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     machine.signal_parameter_value<int>(gx_studio::amp_design_id).connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_amp)));
     show_amp();
+    machine.signal_parameter_value<int>("cab.select").connect(
+        sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
+    machine.signal_parameter_value<bool>("cab.on_off").connect(
+        sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
+    show_cab();
     // quitting ends in _exit(), which skips destructors
     GxExit::get_instance().signal_exit().connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::close)));
 
     const std::string art = machine.get_options().get_builder_filepath("");
     const GxWindowHost host = {this, &PengineWindow::turn, &PengineWindow::reset,
-                               &PengineWindow::select};
+                               &PengineWindow::select,
+                               &PengineWindow::select_cab};
     thread = std::thread([art, host] { gx_window_run(art.c_str(), host); });
 }
 
@@ -114,10 +122,20 @@ void PengineWindow::select(void *context, int amp) {
     window.requested.emit();
 }
 
+void PengineWindow::select_cab(void *context, int cab) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    window.selected_cab = cab;
+    window.requested.emit();
+}
+
 void PengineWindow::apply_requests() {
     const int amp = selected.exchange(no_amp);
     if (amp != no_amp && amp != machine.get_parameter_value<int>(gx_studio::amp_design_id)) {
         gx_studio::apply_design(machine, amp);
+    }
+    const int cab = selected_cab.exchange(no_cab);
+    if (cab != no_cab) {
+        gx_studio::choose_cabinet(machine, cab);
     }
     for (int i = 0; i < GX_KNOB_COUNT; ++i) {
         const GxKnobName knob = static_cast<GxKnobName>(i);
@@ -170,6 +188,10 @@ bool PengineWindow::is_enabled(GxKnobName knob) const {
 
 void PengineWindow::show_amp() {
     gx_window_show_amp(machine.get_parameter_value<int>(gx_studio::amp_design_id));
+}
+
+void PengineWindow::show_cab() {
+    gx_window_show_cab(gx_studio::selected_cabinet(machine));
 }
 
 void PengineWindow::enable_knobs() {

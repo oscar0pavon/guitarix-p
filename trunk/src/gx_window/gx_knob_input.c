@@ -43,6 +43,12 @@ static void press(const GxWindowHost *host) {
     return;
   }
 
+  int cab = gx_cab_selector_at(mouse.x, mouse.y);
+  if (cab >= 0) {
+    host->select_cab(host->context, cab);
+    return;
+  }
+
   int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);
   if (knob < 0)
     return;

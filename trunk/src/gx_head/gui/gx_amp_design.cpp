@@ -321,6 +321,23 @@ void match_level(gx_engine::GxMachineBase& machine) {
                                 machine.get_parameter_value<float>(studio_output_id));
 }
 
+int selected_cabinet(gx_engine::GxMachineBase& machine) {
+    if (!machine.get_parameter_value<bool>("cab.on_off")) {
+        return -1;
+    }
+    return &current_cabinet(machine) - cabinet_models;
+}
+
+void choose_cabinet(gx_engine::GxMachineBase& machine, int index) {
+    if (takes_impulse(current_design(machine)) &&
+        machine.get_parameter_value<bool>("jconv_mono.on_off")) {
+        use_impulse(machine, false);
+    }
+    select(machine, "cab.select", cabinet_models[index].id);
+    machine.set_parameter_value("cab.on_off", true);
+    match_level(machine);
+}
+
 void apply_gain(gx_engine::GxMachineBase& machine) {
     const AmpDesign& design = current_design(machine);
     const float position = machine.get_parameter_value<float>(studio_gain_id);

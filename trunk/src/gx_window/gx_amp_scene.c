@@ -40,6 +40,8 @@ static vec3 amp_centre = {4.8f, -0.4f, -2.0f};
 #define AMP_RADIUS 6.0f
 //how much taller than the amp the view is, to leave the selector room under it
 #define SELECTOR_ROOM 1.45f
+//and how far up in the view the amp sits, as a part of the view's height
+#define AMP_LIFT 0.04f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -65,6 +67,7 @@ typedef struct Amp {
 
 static Amp amps[GX_AMP_COUNT];
 static atomic_int shown_amp;
+static atomic_int shown_cab = -1;
 static bool loaded;
 static PShader shader;
 static PEnvironment lights;
@@ -81,6 +84,8 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "high",   "post",   "resonance", "hg_presence"};
 
 void gx_window_show_amp(int amp) { atomic_store(&shown_amp, amp); }
+
+void gx_window_show_cab(int cab) { atomic_store(&shown_cab, cab); }
 
 static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
 
@@ -222,8 +227,10 @@ static void camera_matrices(float width, float window_height, mat4 view,
       fmaxf(AMP_HEIGHT * SELECTOR_ROOM, AMP_WIDTH / aspect) * FRAMING_MARGIN;
   float distance = height / 2 / half_tangent;
 
-  vec3 eye = {amp_centre[0], amp_centre[1] - distance, amp_centre[2]};
-  glm_lookat_rh_zo(eye, amp_centre, (vec3){0, 0, 1}, view);
+  vec3 target = {amp_centre[0], amp_centre[1],
+                 amp_centre[2] - AMP_LIFT * height};
+  vec3 eye = {target[0], target[1] - distance, target[2]};
+  glm_lookat_rh_zo(eye, target, (vec3){0, 0, 1}, view);
   glm_perspective_rh_zo(glm_rad(FIELD_OF_VIEW_DEGREES), aspect, 0.1f,
                         distance * 3, projection);
   projection[1][1] *= -1;
@@ -307,7 +314,7 @@ static void draw_labels(PRenderTarget *target, const Amp *amp,
     pe_text_draw(text, ink,
                  point[0] - pe_text_width(text) / 2, point[1]);
   }
-  gx_amp_selector_draw(atomic_load(&shown_amp));
+  gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
   pe_text_end();
 }
 

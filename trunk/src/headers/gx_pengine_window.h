@@ -37,11 +37,13 @@ private:
     std::atomic<float> turns[GX_KNOB_COUNT];
     std::atomic<bool> resets[GX_KNOB_COUNT];
     std::atomic<int> selected;
+    std::atomic<int> selected_cab;
     std::thread thread;
 
     static void turn(void *context, GxKnobName knob, float position);
     static void reset(void *context, GxKnobName knob);
     static void select(void *context, int amp);
+    static void select_cab(void *context, int cab);
     void apply_requests();
     void set_position(GxKnobName knob, float position);
     void set_value(GxKnobName knob, float value);
@@ -49,6 +51,7 @@ private:
     bool is_enabled(GxKnobName knob) const;
     void enable_knobs();
     void show_amp();
+    void show_cab();
     void close();
 
 public:
