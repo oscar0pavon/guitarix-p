@@ -16,7 +16,7 @@
 
 """Renders the studio window artwork.
 
-blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|head|front|speakers]...
+blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|head|front|speakers|pedal]...
 
 Coordinates are those of the window canvas: x to the right, y downwards.
 """
@@ -453,8 +453,29 @@ def render_knob_strip(path, key):
     result.save()
 
 
-def render_canvas(path, build, argument):
-    scene = new_scene(CANVAS_W, CANVAS_H, 96)
+PEDALS = {
+    "od": (0.045, 0.16, 0.075),
+    "dist": (0.17, 0.028, 0.022),
+}
+
+
+def build_pedal(color):
+    paint = add_noise(material("paint", color, 0.38, 0.5), 60, 0.1)
+    chrome = material("chrome", (0.72, 0.72, 0.74), 0.2, 1.0)
+    dark = material("dark", (0.008, 0.008, 0.008), 0.7)
+    box(12, 12, 178, 368, -30, 20, paint, bevel=14)
+    for x in (27, 163):
+        for y in (27, 353):
+            screw(x, y, 19, chrome, dark)
+    cylinder(95, 285, 18, 27, 27, chrome, bevel=2, vertices=6)
+    cylinder(95, 285, 27, 35, 20, chrome, bevel=3)
+    cylinder(95, 285, 35, 46, 13, chrome, bevel=5)
+    cylinder(142, 285, 18, 24, 8, chrome, bevel=2)
+    cylinder(142, 285, 24, 26, 5, dark, bevel=1)
+
+
+def render_canvas(path, build, argument, size=(CANVAS_W, CANVAS_H)):
+    scene = new_scene(*size, 96)
     build(argument)
     render(scene, path)
 
@@ -462,7 +483,7 @@ def render_canvas(path, build, argument):
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     output = os.path.abspath(arguments[0])
-    wanted = arguments[1:] or ["knob", "head", "front", "speakers"]
+    wanted = arguments[1:] or ["knob", "head", "front", "speakers", "pedal"]
     if "knob" in wanted:
         for key in STYLES:
             render_knob_strip(os.path.join(output, f"studio_knob_{key}.png"), key)
@@ -471,6 +492,9 @@ def main():
         if part in wanted:
             for key, variant in variants.items():
                 render_canvas(os.path.join(output, f"studio_{part}_{key}.png"), build, variant)
+    if "pedal" in wanted:
+        for key, color in PEDALS.items():
+            render_canvas(os.path.join(output, f"studio_pedal_{key}.png"), build_pedal, color, (190, 380))
 
 
 main()

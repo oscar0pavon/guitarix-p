@@ -20,6 +20,7 @@ All commands run from `trunk/`.
 |---|---|
 | `src/gx_head/gui/gx_studio_window.cpp` | Window, top bar, presets, style sheet |
 | `src/gx_head/gui/gx_knob_panel.cpp` | Canvas widgets: amp stack and top bar knobs |
+| `src/gx_head/gui/gx_pedal_board.cpp` | Pedals: their knobs and footswitches |
 | `src/gx_head/gui/gx_amp_design.cpp` | The selectable amps: sound settings and label colors |
 | `src/gx_head/gui/gx_level_meter.cpp` | Input and output meters |
 | `src/gx_head/gui/gx_knob.cpp` | Knob drawing, dragging, parameter binding |
@@ -37,6 +38,23 @@ Render the artwork after editing the script:
 ```sh
 blender -b -P tools/render_studio_art.py -- src/gx_head/builder
 ```
+
+## Distortion
+
+The tube models (`tube.select`) give little distortion at moderate settings. Heavy distortion comes from the pedals.
+
+THD of a 220 Hz sine, input amplitude 0.03 / 0.1 / 0.4, measured with the output turned down so nothing clips after the amp:
+
+| Setup | THD % |
+|---|---|
+| `pre 12ax7/ master 6V6`, Pregain 16, Drive 0.9, no pedal | 0.0 / 0.0 / 0.1 |
+| `6V6`, Pregain, Drive and Master at maximum | 29 / 42 / 46 |
+| `12ax7`, same maximums | 0.3 / 30 / 44 |
+| `pre 12ax7/ push-pull 6V6`, same maximums | 0.4 / 1.4 / 5 |
+| Tube Screamer (`ts9sim`), drive 0.5 | 11 / 18 / 16 |
+| Multi Band Distortion (`gx_distortion`), drive 0.7 | 4 / 29 / 44 |
+
+Lower the output (`cabinettrim.level`) before measuring distortion: output clipping looks like amp distortion.
 
 ## Testing the GUI
 

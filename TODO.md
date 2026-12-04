@@ -1,11 +1,9 @@
 # TODO
 
-## Next: pedal board
-- [ ] Pedal board left of the amp, with a button to hide it
-- [ ] Overdrive pedal (Tube Screamer: Drive, Tone, Level)
-- [ ] Distortion pedal (Multi Band Distortion), needed because Classic Rock and Modern Metal are almost clean now
-- [ ] Later: compressor, chorus or phaser, delay and reverb
-- [ ] Match the levels again with the pedals on
+## Pedal board
+- [ ] Judge the pedal settings of each amp by ear with a real guitar
+- [ ] Check noise and feedback on Modern Metal
+- [ ] Compressor, chorus or phaser, delay and reverb
 
 ## Studio presets
 - [ ] Own `Studio` bank with one factory preset per amp

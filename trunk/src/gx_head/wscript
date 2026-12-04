@@ -121,6 +121,7 @@ def build(bld):
         './gui/gx_knob.cpp',
         './gui/gx_knob_panel.cpp',
         './gui/gx_level_meter.cpp',
+        './gui/gx_pedal_board.cpp',
         './gui/gx_studio_window.cpp',
         './gui/gx_main.cpp',
         ]
@@ -147,6 +148,8 @@ def build(bld):
         './builder/studio_speakers_2x12.png',
         './builder/studio_speakers_4x10.png',
         './builder/studio_speakers_4x12.png',
+        './builder/studio_pedal_od.png',
+        './builder/studio_pedal_dist.png',
         './builder/studio_knob_clean.png',
         './builder/studio_knob_blues.png',
         './builder/studio_knob_rock.png',

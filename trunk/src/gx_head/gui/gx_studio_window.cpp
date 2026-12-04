@@ -68,10 +68,13 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       cabinet_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       cabinet_label("Cabinet"),
       color_label("Color"),
-      amp_stack(machine_) {
+      amp_stack(machine_),
+      stage(Gtk::ORIENTATION_HORIZONTAL, 8),
+      pedal_board(machine_),
+      pedals_button("Pedals") {
     set_name("studio");
     set_title(product_name);
-    set_default_size(1000, 960);
+    set_default_size(1380, 960);
     load_style();
     build_top_bar();
     build_amp_bar();
@@ -82,7 +85,13 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
     layout.pack_start(amp_bar, Gtk::PACK_SHRINK);
     layout.pack_start(model_bar, Gtk::PACK_SHRINK);
     layout.pack_start(cabinet_bar, Gtk::PACK_SHRINK, 6);
-    layout.pack_start(amp_stack, Gtk::PACK_EXPAND_WIDGET);
+    stage.pack_start(pedal_board, Gtk::PACK_SHRINK);
+    stage.pack_start(amp_stack, Gtk::PACK_EXPAND_WIDGET);
+    layout.pack_start(stage, Gtk::PACK_EXPAND_WIDGET);
+    pedals_button.set_active(true);
+    pedals_button.signal_toggled().connect(
+        [this]() { pedal_board.set_visible(pedals_button.get_active()); });
+    cabinet_bar.pack_start(pedals_button, Gtk::PACK_SHRINK, 8);
     add(layout);
 
     preset_changed = preset_box.signal_changed().connect(

@@ -23,6 +23,7 @@
 
 #include "gx_knob_panel.h"
 #include "gx_level_meter.h"
+#include "gx_pedal_board.h"
 
 namespace gx_system { class PresetFileGui; }
 
@@ -63,6 +64,9 @@ private:
     Gtk::Label color_label;
     Gtk::ComboBoxText color_box;
     AmpStack amp_stack;
+    Gtk::Box stage;
+    PedalBoard pedal_board;
+    Gtk::ToggleButton pedals_button;
     std::vector<std::pair<gx_system::PresetFileGui*, Glib::ustring>> presets;
     sigc::connection preset_changed;
     sigc::connection mute_toggled;

@@ -32,6 +32,11 @@ struct Range {
     float at(float position) const { return low + position * (high - low); }
 };
 
+struct PedalSetting {
+    bool on;
+    float drive;
+};
+
 struct AmpDesign {
     const char *key;
     const char *name;
@@ -46,6 +51,8 @@ struct AmpDesign {
     float middle;
     float treble;
     float presence;
+    PedalSetting overdrive;
+    PedalSetting distortion;
     float level;
     bool noise_gate;
     bool full_controls;

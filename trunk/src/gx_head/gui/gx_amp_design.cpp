@@ -59,6 +59,12 @@ const CabinetModel cabinet_models[] = {
 };
 
 const std::pair<const char*, float> clean_slate[] = {
+    {"ts9sim.level", -6.0},
+    {"ts9sim.tone", 400},
+    {"gx_distortion.gain", 2.0},
+    {"gx_distortion.level", 0.01},
+    {"gx_distortion.high_gain", 10},
+    {"gx_distortion.wet_dry", 100},
     {"cab.Level", 1.0},
     {"cab.bass", 0.0},
     {"cab.treble", 0.0},
@@ -124,16 +130,20 @@ const std::vector<CabinetColor> cabinet_colors = {
 const std::vector<AmpDesign> amp_designs = {
     {"clean", "Crystal Clean", "6V6", "Twin Reverb", "Twin",
      {-10, 6}, {0.0, 0.2}, 0.5, 0, 0.50, 0.50, 0.60, 1.0,
+     {false, 0.35}, {false, 0.5},
      5.7, false, false, dark_ink, {0.2, 0.45, 1.0}},
     {"blues", "Vintage Blues", "pre 12AT7/ master 6V6", "Bassman", "Bassman",
-     {-8, 12}, {0.1, 0.7}, 0.5, 60, 0.55, 0.60, 0.55, 1.0,
-     -6.7, false, true, dark_ink, {1.0, 0.55, 0.05}},
+     {-20, -4}, {0.0, 0.5}, 0.5, 60, 0.55, 0.60, 0.55, 1.0,
+     {true, 0.05}, {false, 0.5},
+     9.8, false, true, dark_ink, {1.0, 0.55, 0.05}},
     {"rock", "Classic Rock", "pre 12ax7/ master 6V6", "JCM-800", "Marshall",
      {-6, 12}, {0.3, 0.9}, 0.5, 100, 0.50, 0.65, 0.60, 1.5,
-     -29.5, false, true, dark_ink, {1.0, 0.12, 0.06}},
+     {false, 0.35}, {true, 0.68},
+     -40.9, false, true, dark_ink, {1.0, 0.12, 0.06}},
     {"metal", "Modern Metal", "pre 12ax7/ master 6V6", "Mesa Boogie", "4x12",
      {6, 20}, {0.6, 1.0}, 0.7, 100, 0.35, 0.55, 0.70, 3.0,
-     -43.7, true, true, light_ink, {1.0, 0.12, 0.06}},
+     {true, 0.2}, {true, 0.85},
+     -58.9, true, true, light_ink, {1.0, 0.12, 0.06}},
 };
 
 std::string head_artwork(const AmpDesign& design) {
@@ -172,6 +182,14 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     for (const auto& setting : clean_slate) {
         machine.set_parameter_value(setting.first, setting.second);
     }
+    select(machine, "ts9sim.pp", "pre");
+    select(machine, "gx_distortion.pp", "pre");
+    machine.set_parameter_value("ts9sim.position", 10);
+    machine.set_parameter_value("gx_distortion.position", 12);
+    machine.set_parameter_value("ts9sim.drive", design.overdrive.drive);
+    machine.set_parameter_value("ts9sim.on_off", design.overdrive.on);
+    machine.set_parameter_value("gx_distortion.drive", design.distortion.drive);
+    machine.set_parameter_value("gx_distortion.on_off", design.distortion.on);
     select(machine, "tube.select", design.tubes);
     select(machine, "amp.tonestack.select", design.tonestack);
     select(machine, "cab.select", design.cabinet);
