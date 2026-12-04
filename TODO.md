@@ -22,7 +22,6 @@ In this order:
 - [ ] Load the last gig and view on start
 - [ ] Show that the loaded gig has unsaved changes
 - [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
-- [ ] Judge the cabinet shapes and the occlusion strength by eye
 - [x] Head only view and full gig view
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
@@ -31,17 +30,9 @@ In this order:
 - [x] Floating Amp and Cab panels: tubes, voicing, mode, cabinet on/off and color
 - [x] Load NAM captures and cabinet impulses from a file list
 - [x] Overdrive and Distortion pedals in a view of their own
-- [ ] Cables and a floor under the stack and pedals
-- [ ] NAM head color
 - [ ] Close the file list with Esc
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
-- [x] Generated textures on the Modern Metal head and the 4x12: croc leather, brushed faceplate, woven cloth, round edges
-- [ ] Textures on the other heads, cabinets and pedals
-- [x] White pointer knobs on the Modern Metal head
-- [x] Each cabinet shape its own materials; covering and cloth in the Cab panel, saved with the gig
-- [ ] Judge the cabinet materials and the brighter Modern Metal head by eye
-- [ ] Scratched chrome, floor and cables, studio lighting
 - [ ] Interface to read and set parameters and read the meters
 - [ ] Draw only when something changes (it draws at 30 frames a second, 10 when idle)
 - [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)
@@ -57,6 +48,32 @@ The classic window stays. In this order:
 5. [x] File list drawn with pfonts, then NAM captures and cabinet impulses
 6. [x] Pedals
 7. [x] Pengine window by default, closing it quits, startup errors visible, delete the studio window
+
+## Graphics
+Done:
+- [x] Generated textures on the Modern Metal head: croc leather, brushed faceplate, round edges
+- [x] White pointer knobs on the Modern Metal head
+- [x] Each cabinet shape its own materials; covering and cloth in the Cab panel, saved with the gig
+
+To make it more realistic, in this order (measure the GPU load after each):
+1. [ ] Floor that catches the shadows and a dim wall behind the stack
+2. [ ] Studio lighting: several soft boxes and a rim light
+3. [ ] Textures on the other heads (tolex or tweed, grille cloth, faceplates) and paint grain on the pedals
+4. [ ] Metal details: scratched chrome, rounder corners and screws, rings at knobs and jacks
+5. [ ] Knobs: shading and a base ring on the pointer knobs, knurled skirts and machined caps on the others
+6. [ ] Front panel hardware: Bright toggle, rocker power switch, jewel lamp
+7. [ ] Speaker and patch cables, scuffs on edges and corners
+
+Needs new work in pengine:
+- [ ] Glow around the lamps
+- [ ] Reflections on the floor
+
+Also:
+- [ ] Judge the cabinet materials and shapes, the Modern Metal head and the occlusion strength by eye
+- [ ] NAM head color
+- [ ] Different shapes per amp
+- [ ] Proportions: larger head and knobs, smaller cabinet
+- [ ] Final name and logo
 
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
@@ -85,18 +102,12 @@ The classic window stays. In this order:
 - [ ] `./waf install` includes the artwork and the installed build starts
 
 ## Left from the studio window
-- [ ] NAM head color
 - [ ] Cabinet Level, Bass and Treble knobs
 - [ ] Keyboard shortcuts
 - [ ] MIDI learn on the knobs
 - [ ] Tuner
 - [ ] Pages for EQ and effects
 - [ ] Report a missing Vulkan device instead of crashing
-
-## Look
-- [ ] Different shapes and knob styles per amp
-- [ ] Proportions: larger head and knobs, smaller cabinet
-- [ ] Final name and logo
 
 ## NAM
 - [ ] Match the level of other captures, only one was measured
