@@ -75,8 +75,6 @@ private:
     void show_design();
     void show_cabinet();
     void show_gain_availability();
-    void follow_gain();
-    void follow_output();
     bool is_bright() const;
     void draw_bright_switch(const Cairo::RefPtr<Cairo::Context>& cr) const;
     std::vector<const char*> power_switches() const;

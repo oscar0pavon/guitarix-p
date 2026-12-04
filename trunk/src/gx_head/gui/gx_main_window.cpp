@@ -25,6 +25,7 @@
 
 #include <guitarix.h>
 #include "gx_studio_window.h"
+#include "gx_amp_design.h"
 #include <gtkmm/accelmap.h>
 #include "jsonrpc.h"
 #include <boost/algorithm/string/replace.hpp>
@@ -2486,6 +2487,7 @@ void MainWindow::show_main_window() {
         bld.window->show();
         return;
     }
+    amp_follower = std::make_unique<gx_studio::AmpFollower>(machine);
     studio = std::make_unique<gx_studio::StudioWindow>(machine);
     studio->signal_classic_view().connect(
         sigc::mem_fun(*this, &MainWindow::show_classic_window));

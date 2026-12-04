@@ -36,6 +36,16 @@ In this order:
 - [ ] Free the models, lights and shadow map before pengine closes (validation reports them)
 - [ ] pway: skip the data device when the compositor has no seat
 
+## Removing the studio window
+The classic window stays. In this order:
+1. [x] Move the logic the studio window carried into `AmpFollower`
+2. [ ] Gigs, with keyboard input for their names
+3. [ ] Input, gate, meters and mute
+4. [ ] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
+5. [ ] File list drawn with pfonts, then NAM captures and cabinet impulses
+6. [ ] Pedals
+7. [ ] Pengine window by default, closing it quits, startup errors visible, delete the studio window
+
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
 - [ ] Check noise and feedback on Modern Metal

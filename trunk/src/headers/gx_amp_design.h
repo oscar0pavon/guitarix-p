@@ -98,4 +98,17 @@ const AmpDesign& current_design(gx_engine::GxMachineBase& machine);
 void apply_design(gx_engine::GxMachineBase& machine, int index);
 std::string active_replacements(gx_engine::GxMachineBase& machine);
 
+// Keeps the engine in step with the ui.studio_* parameters and matches the
+// output level, whoever changes them. One is needed while any window is open.
+class AmpFollower: public sigc::trackable {
+public:
+    explicit AmpFollower(gx_engine::GxMachineBase& machine);
+
+private:
+    gx_engine::GxMachineBase& machine;
+
+    void follow_gain();
+    void follow_level();
+};
+
 } // namespace gx_studio

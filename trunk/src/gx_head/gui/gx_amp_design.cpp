@@ -423,4 +423,26 @@ std::string active_replacements(gx_engine::GxMachineBase& machine) {
     return names;
 }
 
+AmpFollower::AmpFollower(gx_engine::GxMachineBase& machine_): machine(machine_) {
+    machine.signal_parameter_value<float>(studio_gain_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_gain)));
+    machine.signal_parameter_value<float>(studio_output_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
+    machine.signal_parameter_value<bool>("cab.on_off").connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
+    for (const char *id : {amp_design_id, "cab.select", "highgain.voicing", "highgain.channel"}) {
+        machine.signal_parameter_value<int>(id).connect(
+            sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
+    }
+    follow_level();
+}
+
+void AmpFollower::follow_gain() {
+    apply_gain(machine);
+}
+
+void AmpFollower::follow_level() {
+    match_level(machine);
+}
+
 } // namespace gx_studio

@@ -53,7 +53,7 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 
 - `gx_main_window.cpp` opens the studio window. The classic window stays reachable from it.
 - A knob is bound to an engine parameter by its string ID (`KnobSpec`).
-- The Gain and Output knobs use `ui.studio_gain` and `ui.studio_output`. The amp design maps them to engine parameters.
+- The Gain and Output knobs use `ui.studio_gain` and `ui.studio_output`. `AmpFollower` (`gx_amp_design.cpp`) maps them to engine parameters and matches the output level, whoever changes them. Rules that must hold without a window belong there, not in a widget.
 - Knob and lamp positions in `gx_knob_panel.cpp` must match the coordinates in the render script.
 - The NAM amp (`capture` in `AmpDesign`) uses `nam_colors` instead of the cabinet colors and maps Gain to `nam.input`.
 - NAM Capture and the High Gain amps can load a cabinet impulse. `load_impulse` normalizes its energy and `impulse_trim` matches it to the built-in cabinets.

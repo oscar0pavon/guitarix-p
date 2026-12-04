@@ -199,22 +199,12 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
     machine.signal_parameter_value<int>(amp_design_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::show_design)));
     show_design();
-    machine.signal_parameter_value<float>(studio_gain_id).connect(
-        sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_gain)));
-    machine.signal_parameter_value<float>(studio_output_id).connect(
-        sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
     machine.signal_parameter_value<int>(nam_color_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::show_design)));
     machine.signal_parameter_value<int>(nam_color_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));
-    machine.signal_parameter_value<bool>("cab.on_off").connect(
-        sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
     machine.signal_parameter_value<float>(bright_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
-    for (const char *id : {"highgain.voicing", "highgain.channel"}) {
-        machine.signal_parameter_value<int>(id).connect(
-            sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
-    }
     for (const char *id : {"cab.select", cabinet_color_id}) {
         machine.signal_parameter_value<int>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));
@@ -245,14 +235,6 @@ void AmpStack::show_design() {
     show_gain_availability();
 }
 
-void AmpStack::follow_gain() {
-    apply_gain(machine);
-}
-
-void AmpStack::follow_output() {
-    match_level(machine);
-}
-
 bool AmpStack::is_bright() const {
     return machine.get_parameter_value<float>(bright_id) > 0;
 }
@@ -260,7 +242,6 @@ bool AmpStack::is_bright() const {
 void AmpStack::show_cabinet() {
     front = load_art(machine, front_artwork(machine));
     speakers = load_art(machine, speaker_artwork(machine));
-    match_level(machine);
     refresh();
 }
 

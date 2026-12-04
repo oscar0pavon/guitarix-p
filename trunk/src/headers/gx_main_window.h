@@ -268,7 +268,7 @@ public:
  */
 
 class MainWindow;
-namespace gx_studio { class StudioWindow; }
+namespace gx_studio { class StudioWindow; class AmpFollower; }
 class RackContainer;
 class MiniRackBox;
 
@@ -843,6 +843,7 @@ private:
     gx_gui::StackBoxBuilder boxbuilder;
     UIManager uimanager;
     GxActions actions;
+    std::unique_ptr<gx_studio::AmpFollower> amp_follower;
     std::unique_ptr<gx_studio::StudioWindow> studio;
     PluginDict plugin_dict;
     int oldpos;
