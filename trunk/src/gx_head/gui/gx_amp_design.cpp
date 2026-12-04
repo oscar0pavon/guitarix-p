@@ -145,12 +145,19 @@ void select_rectifier(gx_engine::GxMachineBase& machine, const AmpDesign& design
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
-    select(machine, "rectifier.mode", "red_normal");
+    select(machine, "rectifier.mode", "orange_modern");
     select(machine, "rectifier.diodes", "diodes");
     select(machine, "rectifier.supply", "bold");
     select(machine, "rectifier.pp", "pre");
     machine.set_parameter_value("rectifier.position", 20);
     machine.set_parameter_value("rectifier.on_off", true);
+}
+
+// an impulse of the user's own that an amp starts with, if it is there
+std::string own_cabinet(const AmpDesign& design) {
+    const std::string path = Glib::build_filename(
+        Glib::get_user_data_dir(), "guitarix", "cabinets", std::string(design.key) + ".wav");
+    return takes_impulse(design) && Glib::file_test(path, Glib::FILE_TEST_EXISTS) ? path : "";
 }
 
 float unit_energy_gain(SndfileHandle file) {
@@ -226,7 +233,7 @@ const std::vector<AmpDesign> amp_designs = {
      {false, 0.35}, {false, 0.5},
      -1.4, false, true, false, true, true},
     {"recto", "Rectifier", "noamp", "JCM-800", "4x12",
-     {0.0, 1.0}, {0.0, 0.0}, 0.6, 0, 0.50, 0.50, 0.60, 0.50,
+     {0.0, 1.0}, {0.0, 0.0}, 0.6, 0, 0.90, 0.60, 0.80, 0.30,
      {false, 0.35}, {false, 0.5},
      -6.6, true, true, false, false, false, true},
 };
@@ -441,7 +448,13 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);
     machine.set_parameter_value(amp_design_id, index);
     apply_gain(machine);
-    if (takes_impulse(design)) {
+    const std::string cabinet = own_cabinet(design);
+    if (!cabinet.empty()) {
+        // the choice of the other amps between impulse and cabinet stays
+        const bool chosen = machine.get_parameter_value<bool>(impulse_id);
+        load_impulse(machine, cabinet);
+        machine.set_parameter_value(impulse_id, chosen);
+    } else if (takes_impulse(design)) {
         use_impulse(machine, machine.get_parameter_value<bool>(impulse_id));
     }
     match_level(machine);

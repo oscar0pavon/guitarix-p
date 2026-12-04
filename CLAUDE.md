@@ -100,6 +100,8 @@ Lower the output (`cabinettrim.level`) before measuring distortion: output clipp
 - Captures of a Rectifier are in `/root/Downloads/guitar_amp`, knob settings unknown. With the knobs fitted, a synthetic chug through a V30 4x12 impulse matches their band balance within 0.7 to 1.3 dB on average (Orange Modern or Red Normal, Bass at maximum). Ours has less 1.6-3.2 kHz and 250-400 Hz than the rhythm captures.
 - Not modelled: effects loop, 6L6/EL34 choice.
 - The head uses its own lettering, no maker's logo.
+- It starts in Orange Modern with the knobs near the capture fit.
+- An amp that takes impulses starts with `~/.local/share/guitarix/cabinets/<key>.wav` if that exists (`own_cabinet`); the user's `recto.wav` is a V30 4x12 that stays out of the repository.
 
 ## Testing the GUI
 
