@@ -29,8 +29,13 @@ struct Binding {
 };
 
 const Binding bindings[GX_KNOB_COUNT] = {
-    {"ui.studio_gain",    0.5},
-    {"amp2.stage2.gain1", -6.0},
+    {"ui.studio_gain",       0.5},
+    {"amp.tonestack.Bass",   0.5},
+    {"amp.tonestack.Middle", 0.5},
+    {"amp.tonestack.Treble", 0.5},
+    {"amp2.stage2.gain1",    -6.0},
+    {"con.Level",            1.0},
+    {"cab.bass",             0.0},
 };
 
 const float no_turn = -1;

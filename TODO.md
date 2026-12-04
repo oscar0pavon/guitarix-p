@@ -13,7 +13,8 @@ In this order:
 - [x] Classic Rock head in 3D with real time shadows
 - [x] Gain and Master turn and control the engine
 - [ ] Play it with a real guitar
-- [ ] The other knobs (Bass, Mid, Treble, Presence, Depth)
+- [x] Bass, Mid, Treble, Presence and Depth
+- [ ] Dim the knobs of a switched off tone stack or presence, and switch them by clicking the name
 - [ ] The head and knob bindings follow the selected amp (it always shows Classic Rock)
 - [x] Knob labels and scale dots
 - [ ] Show the value while turning a knob

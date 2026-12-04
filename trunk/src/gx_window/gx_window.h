@@ -8,7 +8,16 @@ extern "C" {
 /* The pengine window. This is the whole interface between it and the C++ side,
  * which never includes a pengine header. */
 
-enum GxKnobName { GX_KNOB_GAIN, GX_KNOB_MASTER, GX_KNOB_COUNT };
+enum GxKnobName {
+  GX_KNOB_GAIN,
+  GX_KNOB_BASS,
+  GX_KNOB_MID,
+  GX_KNOB_TREBLE,
+  GX_KNOB_MASTER,
+  GX_KNOB_PRESENCE,
+  GX_KNOB_DEPTH,
+  GX_KNOB_COUNT
+};
 
 /* What the window asks of its host. Both are called from a thread of the
  * window. position runs from 0 to 1. */

@@ -49,7 +49,7 @@ typedef struct Knob {
   char label[32];
   vec3 position;
   float scale;
-  //which knob of the host this is, or -1 for one that does nothing yet
+  //which knob of the host this is, or -1 for a name the host does not know
   int name;
 } Knob;
 
@@ -63,7 +63,8 @@ static char label_font[1024];
 static int label_pixels;
 
 static _Atomic float positions[GX_KNOB_COUNT];
-static const char *const knob_names[GX_KNOB_COUNT] = {"gain", "master"};
+static const char *const knob_names[GX_KNOB_COUNT] = {
+    "gain", "bass", "mid", "treble", "master", "presence", "depth"};
 
 void gx_window_show_knob(enum GxKnobName knob, float position) {
   atomic_store(&positions[knob], position);
