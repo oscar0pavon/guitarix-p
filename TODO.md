@@ -36,7 +36,10 @@ In this order:
 - [ ] Close the file list with Esc
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
-- [ ] Bake textures, compare with the studio window render
+- [x] Generated textures on the Modern Metal head and the 4x12: croc leather, brushed faceplate, woven cloth, round edges
+- [ ] Textures on the other heads, cabinets and pedals
+- [x] White pointer knobs on the Modern Metal head
+- [ ] Scratched chrome, floor and cables, studio lighting
 - [ ] Interface to read and set parameters and read the meters
 - [ ] Draw only when something changes (it draws at 30 frames a second, 10 when idle)
 - [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)

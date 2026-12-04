@@ -30,6 +30,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import studio_shapes as art
+import studio_textures as textures
 
 KNOB_Y, PLATE_Z = 298, 45
 #first knob and the distance between knobs
@@ -56,6 +57,8 @@ SCALE_DOTS, SCALE_RADIUS, DOT_RADIUS = 7, 1.34 * KNOB_RADIUS, KNOB_RADIUS / 13
 DARK_INK, LIGHT_INK = (0.006, 0.005, 0.004), (0.8, 0.76, 0.69)
 PRINT_Z = PLATE_Z + 0.3
 BEVEL_SEGMENTS = 2
+#of a box that rounds its edges smoothly
+ROUND_SEGMENTS = 4
 PANORAMA_W, PANORAMA_H = 256, 128
 TOWARD_LAMP = (-0.35, -0.75, 0.55)
 
@@ -68,13 +71,30 @@ def simplify():
     for obj in bpy.context.scene.objects:
         for modifier in obj.modifiers:
             if modifier.type == "BEVEL":
-                modifier.segments = BEVEL_SEGMENTS
+                modifier.segments = ROUND_SEGMENTS if obj.get("rounded") else BEVEL_SEGMENTS
         if obj.type == "CURVE":
             obj.data.bevel_resolution = 1
             obj.data.resolution_u = 1 if obj.data.splines[0].type == "POLY" or len(obj.data.splines[0].bezier_points) == 2 else 8
         if obj.type == "FONT":
             obj.data.resolution_u = 4
             obj.data.bevel_resolution = 1
+
+
+def map_textures(mesh):
+    """Lays each textured face flat along the axis it looks down, in tiles."""
+    while mesh.uv_layers:
+        mesh.uv_layers.remove(mesh.uv_layers[0])
+    layer = mesh.uv_layers.new(name="UVMap")
+    for face in mesh.polygons:
+        tile = textures.tile_of(mesh.materials[face.material_index].name)
+        if not tile:
+            continue
+        axis = max(range(3), key=lambda i: abs(face.normal[i]))
+        u, v = ((1, 2), (0, 2), (0, 1))[axis]
+        for loop in face.loop_indices:
+            position = mesh.vertices[mesh.loops[loop].vertex_index].co
+            #the exporter turns v upside down, for the image to read from the top
+            layer.data[loop].uv = (position[u] / tile[0], position[v] / tile[1])
 
 
 def export(path):
@@ -88,8 +108,10 @@ def export(path):
         obj.data.transform(stand_up @ obj.matrix_world)
         obj.matrix_world = mathutils.Matrix.Identity(4)
     bpy.ops.object.join()
+    map_textures(bpy.context.object.data)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=False,
                               export_texcoords=True, export_normals=True, export_animations=False)
+    textures.attach(path)
     print(path, len(bpy.context.object.data.vertices), "vertices")
 
 
@@ -136,7 +158,9 @@ def export_head(path, look, amps):
 def export_knob(path, look):
     empty_scene()
     key = "nam" if look.startswith("nam") else look
-    if key in art.KNOBS:
+    if key == "metal":
+        art.build_chicken_head_knob(0)
+    elif key in art.KNOBS:
         art.build_dot_knob(0, art.KNOBS[key])
     else:
         art.build_pointer_knob(0)
@@ -164,15 +188,23 @@ CABINETS = {
 }
 
 
+#the cabinets with textures so far
+TEXTURED_CABINETS = ("slant",)
+
+
 def cabinet_part(m, left, right, top, bottom, rails, cloth_top, cloth_bottom):
     """The sides, rails, cloth and piping of a cabinet front between top and bottom."""
     inner_left, inner_right = left + CAB_FRAME, right - CAB_FRAME
+    shell = art.rounded_box if m["textured"] else art.box
     for x1, x2 in ((left, inner_left), (inner_right, right)):
-        art.box(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=10)
+        shell(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=16 if m["textured"] else 10)
     for y1, y2 in rails:
-        art.box(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        shell(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
     art.box(inner_left, cloth_top, inner_right, cloth_bottom, -80, -8, m["dark"])
-    art.weave(inner_left, cloth_top, inner_right, cloth_bottom, 0, 8, m["cloth"], m["thread"], thickness=0.16)
+    if m["textured"]:
+        art.box(inner_left, cloth_top, inner_right, cloth_bottom, -8, 0, m["cloth"], bevel=0)
+    else:
+        art.weave(inner_left, cloth_top, inner_right, cloth_bottom, 0, 8, m["cloth"], m["thread"], thickness=0.16)
     for x in (inner_left, inner_right):
         art.tube([(x, cloth_top, CAB_FRONT - 2), (x, cloth_bottom, CAB_FRONT - 2)], 3.5, m["piping"])
 
@@ -200,8 +232,12 @@ def badge(shape, m, y):
 
 def build_cabinet(shape):
     width, height, covering, piping, cloth, thread, corners = CABINETS[shape]
-    m = dict(covering=art.tolex_material(covering), piping=art.material("piping", piping, 0.35),
-             cloth=art.material("cloth", cloth, 0.8), thread=art.material("thread", thread, 0.7),
+    textured = shape in TEXTURED_CABINETS
+    m = dict(textured=textured,
+             covering=art.croc_material(covering) if textured else art.tolex_material(covering),
+             piping=art.material("piping", piping, 0.35),
+             cloth=art.material("cloth_woven", tuple(3 * c for c in cloth), 0.8) if textured
+             else art.material("cloth", cloth, 0.8), thread=art.material("thread", thread, 0.7),
              chrome=art.material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0),
              dark=art.material("dark", (0.008, 0.008, 0.008), 0.7))
     protector = m["chrome"] if corners == "chrome" else art.material("protector", (0.015, 0.015, 0.016), 0.35)
@@ -226,7 +262,8 @@ def build_cabinet(shape):
         cabinet_part(m, left, right, top, hinge, [(top, cloth_top)], cloth_top, hinge)
         badge(shape, m, top + height * 0.3)
     else:
-        art.box(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        shell = art.rounded_box if textured else art.box
+        shell(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
         badge(shape, m, top + height * (0.5 if shape != "small" else 0.3))
     piping_line(cloth_top)
     protect(top, 1)
@@ -295,7 +332,7 @@ def export_pedal(output, index, key):
     export(os.path.join(output, f"studio3d_pedal_{key}.glb"))
 
     with open(os.path.join(output, f"studio3d_pedal_{key}.layout"), "w") as layout:
-        layout.write(f"studio3d_pedal_{key}.glb studio3d_knob_metal.glb\n")
+        layout.write(f"studio3d_pedal_{key}.glb studio3d_knob_pedal.glb\n")
         scale = PEDAL_KNOB_RADIUS * PEDAL_SCALE / art.KNOB_RADIUS
         for (name, label), place_on in zip(PEDALS[key], PEDAL_KNOBS):
             x, y = pedal_point(index, *place_on)
@@ -336,9 +373,11 @@ def main():
         colors = [CABINETS[shape][2], *(art.NAM_COLORS[key] for key in CAB_COLORS)]
         for index, color in enumerate(colors):
             export_cabinet(os.path.join(output, f"studio3d_cover_{shape}_{index}.glb"), shape, color)
+    export_knob(os.path.join(output, "studio3d_knob_pedal.glb"), "pedal")
     for index, key in enumerate(PEDALS):
         export_pedal(output, index, key)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
+    textures.write_all(output)
 
 
 main()

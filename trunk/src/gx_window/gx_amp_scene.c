@@ -245,7 +245,7 @@ static bool place_model(PModel *model, const char *directory,
   static struct {
     char name[64];
     PModel model;
-  } sources[2 * GX_AMP_COUNT];
+  } sources[2 * GX_AMP_COUNT + PEDALS + 1]; //the pedals share one knob
   static int source_count;
 
   for (int i = 0; i < source_count; i++)

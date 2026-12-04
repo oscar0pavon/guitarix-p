@@ -20,6 +20,7 @@ Coordinates are in canvas units: x to the right, y downwards.
 """
 import math
 
+import bmesh
 import bpy
 import numpy as np
 
@@ -88,6 +89,17 @@ def box(x1, y1, x2, y2, z1, z2, mat, bevel=2):
     return finish(obj, mat, bevel, smooth=False)
 
 
+def rounded_box(x1, y1, x2, y2, z1, z2, mat, bevel):
+    """A box whose edges are shaded round, with flat faces that stay flat."""
+    obj = box(x1, y1, x2, y2, z1, z2, mat, bevel)
+    modifier = obj.modifiers["bevel"]
+    modifier.harden_normals = True
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    obj["rounded"] = True
+    return obj
+
+
 def cylinder(x, y, z1, z2, radius, mat, bevel=1, vertices=96):
     bpy.ops.mesh.primitive_cylinder_add(
         vertices=vertices, radius=radius * UNIT, depth=(z2 - z1) * UNIT, location=at(x, y, (z1 + z2) / 2))
@@ -140,12 +152,14 @@ def corner_protector(x, y, dx, dy, z, chrome, dark):
     screw(x + 8 * dx, y + 8 * dy, z + 5, chrome, dark)
 
 
-def cabinet_shell(x1, y1, x2, y2, depth, window, tolex, piping, chrome, dark):
+def cabinet_shell(x1, y1, x2, y2, depth, window, tolex, piping, chrome, dark, textured):
     left, top, right, bottom = window
-    box(x1, y1, x2, top, -80, depth, tolex, bevel=14)
-    box(x1, bottom, x2, y2, -80, depth, tolex, bevel=14)
-    box(x1, top - 14, left, bottom + 14, -80, depth - 0.5, tolex, bevel=6)
-    box(right, top - 14, x2, bottom + 14, -80, depth - 0.5, tolex, bevel=6)
+    shell = rounded_box if textured else box
+    wide, narrow = (24, 10) if textured else (14, 6)
+    shell(x1, y1, x2, top, -80, depth, tolex, bevel=wide)
+    shell(x1, bottom, x2, y2, -80, depth, tolex, bevel=wide)
+    shell(x1, top - 14, left, bottom + 14, -80, depth - 0.5, tolex, bevel=narrow)
+    shell(right, top - 14, x2, bottom + 14, -80, depth - 0.5, tolex, bevel=narrow)
     corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
     for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
         tube([(ax, ay, depth - 2), (bx, by, depth - 2)], 3.5, piping)
@@ -195,6 +209,11 @@ def tolex_material(color):
     return add_noise(material("tolex", color, 0.42), 22, 0.9)
 
 
+def croc_material(color):
+    """Leather scales, lighter than a flat covering so that they show."""
+    return material("tolex_croc", tuple(2.2 * c + 0.022 for c in color) if max(color) < 0.05 else color, 0.45)
+
+
 def tweed_material():
     colors = ((0.23, 0.13, 0.035), (0.52, 0.36, 0.13))
     return add_noise(material("tweed", colors[1], 0.7), 9, 0.6, (3, 0.35, 1), colors)
@@ -208,7 +227,7 @@ STYLES = {
     "rock": dict(name="CLASSIC ROCK", covering=(0.012, 0.012, 0.013), piping=(0.62, 0.56, 0.42),
                  plate=(0.62, 0.45, 0.19), cloth=(0.20, 0.15, 0.08), thread=(0.035, 0.03, 0.025), jewel=(0.18, 0.005, 0.005)),
     "metal": dict(name="MODERN METAL", covering=(0.006, 0.006, 0.007), piping=(0.25, 0.008, 0.006),
-                  plate=(0.025, 0.025, 0.028), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005)),
+                  plate=(0.025, 0.025, 0.028), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005), textured=True),
     "rhythm": dict(name="COMBO RHYTHM", covering=(0.009, 0.009, 0.010), piping=(0.55, 0.55, 0.57),
                    plate=(0.55, 0.56, 0.58), cloth=(0.035, 0.035, 0.038), thread=(0.011, 0.011, 0.012), jewel=(0.2, 0.06, 0.002)),
 }
@@ -230,8 +249,10 @@ NAM_STYLES = {
 
 
 def materials(style):
+    textured = style.get("textured", False)
+    covering = croc_material if textured else tolex_material
     return dict(
-        covering=tweed_material() if style["covering"] is None else tolex_material(style["covering"]),
+        covering=tweed_material() if style["covering"] is None else covering(style["covering"]),
         piping=material("piping", style["piping"], 0.35),
         chrome=material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0),
         dark=material("dark", (0.008, 0.008, 0.008), 0.7),
@@ -244,10 +265,14 @@ def materials(style):
 def build_head(style):
     m = materials(style)
     chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
-    plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
+    textured = style.get("textured", False)
+    if textured:
+        plate = material("plate_brushed", (0.22, 0.22, 0.235), 0.34, 1.0)
+    else:
+        plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
     jewel = material("jewel", style["jewel"], 0.08)
 
-    cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), m["covering"], m["piping"], chrome, dark)
+    cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), m["covering"], m["piping"], chrome, dark, textured)
     box(70, 58, 930, 224, -60, -12, dark)
     if style["cloth"] is None:
         glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
@@ -258,7 +283,10 @@ def build_head(style):
     box(405, 174, 595, 204, 2, 10, dark, bevel=3)
     text(style["name"], 500, 189, 11, 17, chrome)
 
-    box(62, 232, 938, 344, 38, 45, plate, bevel=2)
+    if textured:
+        rounded_box(62, 232, 938, 344, 38, 45, plate, bevel=3)
+    else:
+        box(62, 232, 938, 344, 38, 45, plate, bevel=2)
     if style is STYLES["clean"]:
         wood = add_noise(material("wood", (0.16, 0.07, 0.025), 0.35), 5, 0.2, (0.03, 3, 3),
                          ((0.05, 0.018, 0.006), (0.24, 0.11, 0.04)))
@@ -284,7 +312,7 @@ def build_head(style):
 KNOBS = {
     "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
     "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
-    "metal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
+    "pedal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
     "rhythm": dict(skirt=(0.008, 0.008, 0.009), body=(0.55, 0.56, 0.58), metal=1.0, ridges=36),
     "nam": dict(skirt=(0.008, 0.008, 0.009), body=(0.62, 0.63, 0.66), metal=1.0, ridges=30),
 }
@@ -306,6 +334,45 @@ def build_pointer_knob(center):
     parts.append(box(center + 5, center - 1.6, center + KNOB_RADIUS * 0.96, center + 1.6, 6, 8.5, white, bevel=1))
     parts.append(box(center + 2, center - 1.3, center + KNOB_RADIUS * 0.46, center + 1.3, 29, 30.6, bakelite, bevel=0.5))
     return parts
+
+
+def prism(outline, z1, z2, mat, bevel):
+    """The outline of canvas points, standing from z1 to z2."""
+    count = len(outline)
+    vertices = [at(x, y, z) for z in (z1, z2) for x, y in outline]
+    sides = [(i, (i + 1) % count, (i + 1) % count + count, i + count) for i in range(count)]
+    mesh = bpy.data.meshes.new("prism")
+    mesh.from_pydata(vertices, [], sides + [tuple(reversed(range(count))), tuple(range(count, 2 * count))])
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new("prism", mesh)
+    bpy.context.collection.objects.link(obj)
+    finish(obj, mat, bevel)
+    mesh.set_sharp_from_angle(angle=math.radians(50))
+    return obj
+
+
+def build_chicken_head_knob(center):
+    """A white knob with a long nose that points at the value, along x."""
+    ivory = material("ivory", (0.78, 0.76, 0.70), 0.28)
+    line = material("line", (0.012, 0.012, 0.012), 0.5)
+    radius = KNOB_RADIUS
+
+    def at_angle(degrees, distance):
+        a = math.radians(degrees)
+        return center + distance * radius * math.cos(a), center + distance * radius * math.sin(a)
+
+    tail = [at_angle(degrees, 0.72) for degrees in range(60, 301, 15)]
+    nose = [(center + x * radius, center + y * radius)
+            for x, y in ((0.55, -0.34), (1.08, -0.11), (1.13, 0), (1.08, 0.11), (0.55, 0.34))]
+    return [
+        cylinder(center, center, 1, 8, radius * 0.8, ivory, bevel=3),
+        prism(tail + nose, 7, 28, ivory, bevel=4),
+        box(center - radius * 0.1, center - 1.2, center + radius * 0.98, center + 1.2, 27, 28.8, line, bevel=0.4),
+    ]
 
 
 def build_dot_knob(center, look):
