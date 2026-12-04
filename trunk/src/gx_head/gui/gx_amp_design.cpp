@@ -25,6 +25,10 @@ namespace gx_studio {
 
 namespace {
 
+std::string module_id(const AmpDesign& design, const char *name) {
+    return std::string(design.module) + "." + name;
+}
+
 const std::pair<const char*, const char*> replacements[] = {
     {"NAM",              "nam.on_off"},
     {"NAM",              "snam.on_off"},
@@ -35,6 +39,7 @@ const std::pair<const char*, const char*> replacements[] = {
     {"Convolver",        "jconv_mono.on_off"},
     {"High Gain",        "highgain.on_off"},
     {"Rectifier",        "rectifier.on_off"},
+    {"Triple Lead",      "triple.on_off"},
 };
 
 struct CabinetModel {
@@ -134,23 +139,29 @@ void select_high_gain(gx_engine::GxMachineBase& machine, const AmpDesign& design
     machine.set_parameter_value("highgain.on_off", true);
 }
 
-void select_rectifier(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
+void select_module(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
+    const bool rectifier = std::string(design.module) == "rectifier";
     const std::pair<const char*, float> knobs[] = {
-        {"rectifier.bass", design.bass},
-        {"rectifier.mid", design.middle},
-        {"rectifier.treble", design.treble},
-        {"rectifier.master", 0.3},
-        {"rectifier.presence", design.presence},
+        {"bass", design.bass},
+        {"mid", design.middle},
+        {"treble", design.treble},
+        {"master", rectifier ? 0.3f : 0.5f},
+        {"presence", design.presence},
     };
     for (const auto& knob : knobs) {
-        machine.set_parameter_value(knob.first, knob.second);
+        machine.set_parameter_value(module_id(design, knob.first), knob.second);
     }
-    select(machine, "rectifier.mode", "orange_modern");
-    select(machine, "rectifier.diodes", "diodes");
-    select(machine, "rectifier.supply", "bold");
-    select(machine, "rectifier.pp", "pre");
-    machine.set_parameter_value("rectifier.position", 20);
-    machine.set_parameter_value("rectifier.on_off", true);
+    if (rectifier) {
+        select(machine, "rectifier.mode", "orange_modern");
+        select(machine, "rectifier.diodes", "diodes");
+        select(machine, "rectifier.supply", "bold");
+    } else {
+        select(machine, "triple.mode", "red");
+        machine.set_parameter_value("triple.resonance", 0.5f);
+    }
+    select(machine, module_id(design, "pp").c_str(), "pre");
+    machine.set_parameter_value(module_id(design, "position"), 20);
+    machine.set_parameter_value(module_id(design, "on_off"), true);
 }
 
 // an impulse of the user's own that an amp starts with, if it is there
@@ -179,15 +190,17 @@ const float impulse_trim = -8.6;
 const float thick_voicing_trim = 1.5;
 const float crunch_trim = -3;
 const float bright_treble = 5;
-// in the order of rectifier.mode
+// in the order of rectifier.mode and triple.mode
+const float triple_trims[] = {5.0, 0.2, 0};
 const float rectifier_trims[] = {0.3, 2.5, 0.1, 0, 2.5};
 
 namespace {
 
 float channel_trim(gx_engine::GxMachineBase& machine) {
     const AmpDesign& design = current_design(machine);
-    if (design.rectifier) {
-        return rectifier_trims[machine.get_parameter_value<int>("rectifier.mode")];
+    if (design.module) {
+        const int mode = machine.get_parameter_value<int>(module_id(design, "mode"));
+        return std::string(design.module) == "rectifier" ? rectifier_trims[mode] : triple_trims[mode];
     }
     if (!design.high_gain) {
         return 0;
@@ -235,7 +248,11 @@ const std::vector<AmpDesign> amp_designs = {
     {"recto", "Rectifier", "noamp", "JCM-800", "4x12",
      {0.0, 1.0}, {0.0, 0.0}, 0.6, 0, 0.90, 0.60, 0.80, 0.30,
      {false, 0.35}, {false, 0.5},
-     -6.6, true, true, false, false, false, true},
+     -6.6, true, true, false, false, false, "rectifier"},
+    {"triple", "Triple Lead", "noamp", "JCM-800", "4x12",
+     {0.0, 1.0}, {0.0, 0.0}, 0.5, 0, 0.60, 0.50, 0.60, 0.50,
+     {false, 0.35}, {false, 0.5},
+     -5.6, true, true, false, false, false, "triple"},
 };
 
 void load_capture(gx_engine::GxMachineBase& machine, const std::string& path) {
@@ -299,7 +316,7 @@ bool takes_impulse(const AmpDesign& design) {
 }
 
 bool uses_tubes(const AmpDesign& design) {
-    return !design.capture && !design.high_gain && !design.rectifier;
+    return !design.capture && !design.high_gain && !design.module;
 }
 
 void match_level(gx_engine::GxMachineBase& machine) {
@@ -338,8 +355,9 @@ std::vector<const char*> power_switches(gx_engine::GxMachineBase& machine) {
     if (current_design(machine).high_gain) {
         return {"highgain.on_off"};
     }
-    if (current_design(machine).rectifier) {
-        return {"rectifier.on_off"};
+    if (current_design(machine).module) {
+        return {std::string(current_design(machine).module) == "rectifier" ?
+                "rectifier.on_off" : "triple.on_off"};
     }
     return {"amp.tonestack.on_off", "con.on_off"};
 }
@@ -386,8 +404,8 @@ void apply_gain(gx_engine::GxMachineBase& machine) {
         machine.set_parameter_value("highgain.pre", design.preamp.at(position));
         return;
     }
-    if (design.rectifier) {
-        machine.set_parameter_value("rectifier.pre", design.preamp.at(position));
+    if (design.module) {
+        machine.set_parameter_value(module_id(design, "pre"), design.preamp.at(position));
         return;
     }
     machine.set_parameter_value("amp2.stage1.Pregain", design.preamp.at(position));
@@ -438,8 +456,8 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
         machine.set_parameter_value("nam.output", 0.0f);
         machine.set_parameter_value("nam.on_off", true);
     }
-    if (design.rectifier) {
-        select_rectifier(machine, design);
+    if (design.module) {
+        select_module(machine, design);
     }
     if (design.high_gain) {
         select_high_gain(machine, design);
@@ -479,7 +497,7 @@ AmpFollower::AmpFollower(gx_engine::GxMachineBase& machine_): machine(machine_) 
     machine.signal_parameter_value<bool>("cab.on_off").connect(
         sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
     for (const char *id : {amp_design_id, "cab.select", "highgain.voicing", "highgain.channel",
-                           "rectifier.mode"}) {
+                           "rectifier.mode", "triple.mode"}) {
         machine.signal_parameter_value<int>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
     }

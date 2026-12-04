@@ -39,6 +39,7 @@ static const struct {
     {"rock", "Classic Rock", false},   {"metal", "Modern Metal", true},
     {"nam", "NAM Capture", true},      {"highgain", "High Gain", true},
     {"rhythm", "Combo Rhythm", false}, {"recto", "Rectifier", true},
+    {"triple", "Triple Lead", true},
 };
 
 //as cabinet_models: the name and its speakers
@@ -188,6 +189,12 @@ static void grille(int amp, PColor color, float x, float y, float u) {
       if (column < 4 || column > 6)
         rect(color, x + column * 5 * u, y + 5 * u, 2 * u, (height - 10) * u);
     rect(color, x + 21 * u, y + 8 * u, 12 * u, (height - 16) * u);
+    break;
+  case 8: //three channels
+    for (int channel = 0; channel < 3; channel++) {
+      rect(color, x + (channel * 19 + 2) * u, y + 3 * u, 14 * u, 3 * u);
+      rect(color, x + (channel * 19 + 6) * u, y + 12 * u, 6 * u, 6 * u);
+    }
     break;
   default: //vertical slats
     for (int column = 0; column < 11; column++)

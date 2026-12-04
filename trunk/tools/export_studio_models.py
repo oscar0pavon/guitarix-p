@@ -43,6 +43,8 @@ HIGH_GAIN = (("gain", "GAIN"), ("low", "LOW"), ("hg_mid", "MID"), ("high", "HIGH
              ("resonance", "RESONANCE"), ("hg_presence", "PRESENCE"), ("output", "OUTPUT"))
 RECTIFIER = (("gain", "GAIN"), ("rect_bass", "BASS"), ("rect_mid", "MID"), ("rect_treble", "TREBLE"),
              ("rect_master", "MASTER"), ("rect_presence", "PRESENCE"), ("output", "OUTPUT"))
+TRIPLE = (("gain", "GAIN"), ("tri_bass", "LOW"), ("tri_mid", "MID"), ("tri_treble", "HIGH"), ("tri_master", "VOLUME"),
+          ("tri_presence", "PRESENCE"), ("tri_resonance", "RESONANCE"), ("output", "OUTPUT"))
 #amp: look, knobs and their row
 AMPS = {
     "clean": ("clean", SIMPLE, SIMPLE_ROW),
@@ -53,6 +55,7 @@ AMPS = {
     "highgain": ("metal", HIGH_GAIN, FULL_ROW),
     "rhythm": ("rhythm", HIGH_GAIN, FULL_ROW),
     "recto": ("recto", RECTIFIER, (236, 89)),
+    "triple": ("triple", TRIPLE, FULL_ROW),
 }
 KNOB_RADIUS = 29
 KNOB_SCALE = KNOB_RADIUS / art.KNOB_RADIUS

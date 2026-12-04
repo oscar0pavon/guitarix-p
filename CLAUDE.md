@@ -38,7 +38,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
 - Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
 - Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
-- The models fill much of `ENGINE_MEMORY`; when it runs out pengine prints `Array growth failed` and hangs.
+- The models fill much of `ENGINE_MEMORY` (384 MB); when it runs out the window stays black and pengine prints `Array growth failed` and hangs. The message is lost in a redirected log unless run with `stdbuf -oL`.
 - It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the GTK main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
 - A working knob needs a `GxKnobName`, its name in `knob_names` (as in the layout file) and a parameter in `bindings`. Gain is also followed by `apply_gain`. A switched off knob is lit by `dim_lights` and its name faded.
 - The guitarix JSON-RPC `set` (`-p PORT`) takes switches as `0` or `1`, not `true`.
@@ -55,15 +55,18 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 | `src/gx_head/gui/gx_gigs.cpp` | Saving and loading gigs |
 | `src/gx_head/engine/gx_high_gain.cpp` | The High Gain amp: tube stages, tone stack, power amp (unit `highgain`) |
 | `src/gx_head/engine/gx_rectifier.cpp` | The Rectifier amp: five stages, a tone stack per channel, power amp (unit `rectifier`) |
+| `src/gx_head/engine/gx_triple.cpp` | The Triple Lead amp (EVH 5150 III 50W, unit `triple`) |
 | `src/gx_head/engine/gx_circuit.cpp` | Solver for the resistor and capacitor networks between its stages |
 
 - A knob is bound to an engine parameter by its string ID (`bindings`).
 - The Gain and Output knobs use `ui.studio_gain` and `ui.studio_output`. `AmpFollower` (`gx_amp_design.cpp`) maps them to engine parameters and matches the output level, whoever changes them. Rules that must hold without a window belong there.
 - The NAM amp (`capture` in `AmpDesign`) maps Gain to `nam.input`.
-- NAM Capture and the High Gain amps can load a cabinet impulse. `load_impulse` normalizes its energy and `impulse_trim` matches it to the built-in cabinets.
+- NAM Capture, the High Gain amps, the Rectifier and Triple Lead can load a cabinet impulse. `load_impulse` normalizes its energy and `impulse_trim` matches it to the built-in cabinets.
 - A new amp needs an entry in `amp_designs`, in `AMPS` of the export script and in the `amps` table of `gx_amp_selector.c`, and a higher upper limit for `ui.studio_amp` in `machine.cpp`.
 - The `ui.studio_*` names are from the window this one replaced; saved presets and gigs use them. `ui.studio_nam_color` and `ui.studio_cabinet_color` are only kept so that old presets load.
+- An amp with an engine of its own also needs its parameters in `bindings`, its knobs in `GxKnobName` and `knob_names`, its Gain target in `gx_gigs.cpp` and its mode trims in `gx_amp_design.cpp`.
 - New source files and models are listed in `src/gx_head/wscript`.
+- The export script rewrites every model and texture; restore the ones that were not meant to change.
 - Configure with `./waf configure --prefix=/usr --includeresampler --includeconvolver --optimization`.
 
 ## Distortion
@@ -102,6 +105,13 @@ Lower the output (`cabinettrim.level`) before measuring distortion: output clipp
 - The head uses its own lettering, no maker's logo.
 - It starts in Orange Modern with the knobs near the capture fit.
 - An amp that takes impulses starts with `~/.local/share/guitarix/cabinets/<key>.wav` if that exists (`own_cabinet`); the user's `recto.wav` is a V30 4x12 that stays out of the repository.
+
+## Triple Lead amp
+
+- `triple` has the three channels of the 5150 III 50W (`triple.mode` green, blue, red), from `/root/amps/fender_evh-5150-iii_50w_rev.e_sch.pdf`, with High Gain's `PowerAmp` for the same feedback layout. `triple_trims` matches the channel levels.
+- `TripleAmp::measure` gives the schematic's AC test points. Channel 1 matches within 2.4 dB at every stage if its two TP5 values are swapped, except preamp out (+4 dB). Channels 2 and 3, tested at "Gain 1/4", are 15 to 19 dB hotter from the Gain pot on; that pot position or taper is unexplained.
+- Not compared with a capture. Not modelled: effects loop and its buffers, sag. Channels 1 and 2 share the tone knobs with channel 3 here.
+- `AmpDesign::module` names the engine of the Rectifier and the Triple Lead; they share the code that selects and drives them.
 
 ## Testing the GUI
 

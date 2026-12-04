@@ -62,7 +62,8 @@ struct AmpDesign {
     bool capture;
     bool high_gain;
     bool rhythm;
-    bool rectifier;
+    // an amp module with a Gain, tone stack, Master, Presence and modes of its own
+    const char *module;
 };
 
 extern const char *const amp_design_id;

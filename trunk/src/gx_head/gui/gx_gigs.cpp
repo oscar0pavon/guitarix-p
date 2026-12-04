@@ -31,7 +31,7 @@ const char *const bank_name = "Gigs";
 // have been changed by hand since the Gain knob was last turned
 const char *const gain_targets[] = {
     "amp2.stage1.Pregain", "gxdistortion.drive", "nam.input", "highgain.pre",
-    "rectifier.pre",
+    "rectifier.pre", "triple.pre",
 };
 
 } // namespace

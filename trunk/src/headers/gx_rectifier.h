@@ -30,10 +30,17 @@ namespace gx_engine {
 /* A static transfer curve, looked up with linear interpolation. */
 class Curve {
 public:
-    template<class F> void build(double limit, F f);
+    template<class F> void build(double limit, F f) {
+        range = limit;
+        values.resize(size);
+        for (int i = 0; i < size; ++i) {
+            values[i] = f(-range + 2 * range * i / (size - 1));
+        }
+    }
     double operator()(double x) const;
 
 private:
+    static const int size = 6001;
     std::vector<float> values;
     double range = 1;
 };

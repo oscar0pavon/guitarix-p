@@ -15,7 +15,7 @@
 
 //the vertices of the models are kept in the engine's arena
 enum {
-  ENGINE_MEMORY = 256 * 1024 * 1024,
+  ENGINE_MEMORY = 384 * 1024 * 1024,
   //between frames while something moves, and while nothing does
   BUSY_MICROSECONDS = 33000,
   IDLE_MICROSECONDS = 100000,

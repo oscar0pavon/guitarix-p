@@ -97,6 +97,7 @@ public:
     CabinetTrim cabinettrim;
     HighGainAmp highgain;
     RectifierAmp rectifier;
+    TripleAmp triple;
     OscilloscopeAdapter oscilloscope;
     ConvolverMonoAdapter mono_convolver;
     ConvolverStereoAdapter stereo_convolver;

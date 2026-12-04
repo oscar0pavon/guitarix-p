@@ -141,6 +141,8 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "presence", "depth", "output",   "low",         "hg_mid",
     "high",   "post",   "resonance", "hg_presence",
     "rect_bass", "rect_mid",  "rect_treble", "rect_master", "rect_presence",
+    "tri_bass",  "tri_mid",   "tri_treble",  "tri_master",  "tri_presence",
+    "tri_resonance",
     "od_drive", "od_level", "od_tone", "dist_drive", "dist_level", "dist_high",
     //flat ones, not found in a layout
     "",       "",       ""};

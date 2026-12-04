@@ -1,0 +1,9 @@
+studio3d_head_triple.glb studio3d_knob_triple.glb
+gain GAIN 1.9200 -0.4500 -2.9800 0.9667
+tri_bass LOW 2.8100 -0.4500 -2.9800 0.9667
+tri_mid MID 3.7000 -0.4500 -2.9800 0.9667
+tri_treble HIGH 4.5900 -0.4500 -2.9800 0.9667
+tri_master VOLUME 5.4800 -0.4500 -2.9800 0.9667
+tri_presence PRESENCE 6.3700 -0.4500 -2.9800 0.9667
+tri_resonance RESONANCE 7.2600 -0.4500 -2.9800 0.9667
+output OUTPUT 8.1500 -0.4500 -2.9800 0.9667

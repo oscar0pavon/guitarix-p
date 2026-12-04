@@ -37,7 +37,6 @@ namespace {
 using gx_circuit::ground;
 using gx_circuit::input;
 
-const int curve_size = 6001;
 
 const double supply_input = 402;
 const double supply_second = 406;
@@ -207,19 +206,10 @@ void PowerSupply::load(double output) {
     drawn += (output - drawn) * step;
 }
 
-template<class F>
-void Curve::build(double limit, F f) {
-    range = limit;
-    values.resize(curve_size);
-    for (int i = 0; i < curve_size; ++i) {
-        values[i] = f(-range + 2 * range * i / (curve_size - 1));
-    }
-}
-
 double Curve::operator()(double x) const {
     const double position = (std::min(std::max(x, -range), range) + range) *
-        (curve_size - 1) / (2 * range);
-    const int index = std::min(static_cast<int>(position), curve_size - 2);
+        (size - 1) / (2 * range);
+    const int index = std::min(static_cast<int>(position), size - 2);
     return values[index] + (position - index) * (values[index + 1] - values[index]);
 }
 

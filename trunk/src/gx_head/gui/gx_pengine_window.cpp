@@ -49,6 +49,12 @@ const Binding bindings[GX_KNOB_COUNT] = {
     {"rectifier.treble",     nullptr,                0.8},
     {"rectifier.master",     nullptr,                0.3},
     {"rectifier.presence",   nullptr,                0.3},
+    {"triple.bass",          nullptr,                0.6},
+    {"triple.mid",           nullptr,                0.5},
+    {"triple.treble",        nullptr,                0.6},
+    {"triple.master",        nullptr,                0.5},
+    {"triple.presence",      nullptr,                0.5},
+    {"triple.resonance",     nullptr,                0.5},
     {"ts9sim.drive",            "ts9sim.on_off",        0.35},
     {"ts9sim.level",            "ts9sim.on_off",        -6.0},
     {"ts9sim.tone",             "ts9sim.on_off",        400},
@@ -185,7 +191,7 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     bright_requested = false;
     const auto options = sigc::hide_return(sigc::mem_fun(*this, &PengineWindow::show_options));
     for (const char *id : {"tube.select", "highgain.voicing", "highgain.channel",
-                           "rectifier.mode", "rectifier.diodes", "rectifier.supply",
+                           "rectifier.mode", "rectifier.diodes", "rectifier.supply", "triple.mode",
                            gx_studio::amp_design_id}) {
         machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
     }
@@ -206,7 +212,7 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     show_options();
     const auto switches = sigc::mem_fun(*this, &PengineWindow::show_switches);
     for (const char *id : {"amp.tonestack.on_off", "con.on_off", "nam.on_off", "highgain.on_off",
-                           "rectifier.on_off"}) {
+                           "rectifier.on_off", "triple.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(sigc::hide(switches));
     }
     machine.signal_parameter_value<float>("cab.treble").connect(sigc::hide(switches));
@@ -429,8 +435,9 @@ void PengineWindow::apply_option(int option, int step) {
         step_choice(machine, "highgain.voicing", step, 2);
         break;
     case OPTION_MODE:
-        if (gx_studio::current_design(machine).rectifier) {
-            step_choice(machine, "rectifier.mode", step, choices(machine, "rectifier.mode"));
+        if (const char *module = gx_studio::current_design(machine).module) {
+            const std::string id = std::string(module) + ".mode";
+            step_choice(machine, id.c_str(), step, choices(machine, id.c_str()));
         } else {
             step_choice(machine, "highgain.channel", step, 2, first_mode);
         }
@@ -492,10 +499,12 @@ bool PengineWindow::show_options() {
         add(OPTION_MODE, machine.get_parameter_value<int>("highgain.channel") > first_mode ?
             "Mode: Crunch" : "Mode: Clean");
     }
-    if (design.rectifier) {
+    if (design.module && std::string(design.module) == "rectifier") {
         add(OPTION_MODE, "Mode: " + choice_label(machine, "rectifier.mode"));
         add(OPTION_RECTIFIER, choice_label(machine, "rectifier.diodes"));
         add(OPTION_SUPPLY, "Power: " + choice_label(machine, "rectifier.supply"));
+    } else if (design.module) {
+        add(OPTION_MODE, "Channel: " + choice_label(machine, "triple.mode"));
     }
     if (design.capture) {
         const std::string capture = gx_studio::capture_name(machine);

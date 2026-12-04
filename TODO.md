@@ -95,6 +95,18 @@ Also:
 - [x] Speaker impedance following each mode's feedback
 - [ ] Judge sag and speaker impedance by ear
 
+## Triple Lead amp
+- [ ] Judge the three channels by ear with a real guitar
+- [ ] Explain the test points at "Gain 1/4" on channels 2 and 3
+- [ ] Compare with a capture of a 5150 III
+
+## Metalcore
+- [ ] Set up a High Gain sound for it: boost, gate and a V30 impulse
+- [ ] Overdrive settings of the Rectifier from the TS808 capture
+- [ ] Delay and reverb in the pedals view
+- [ ] Doubler for a wider sound
+- [ ] ENGL and Diezel amps (need schematics or captures)
+
 ## Sound
 - [ ] Judge the tube amps and the cabinets by ear with a real guitar
 - [ ] Find why an existing config still plays up to 2.4 dB quieter than a fresh one

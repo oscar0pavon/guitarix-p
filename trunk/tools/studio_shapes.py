@@ -233,6 +233,9 @@ STYLES = {
     "recto": dict(name="RECTIFIER", covering=(0.007, 0.007, 0.008), piping=(0.02, 0.02, 0.022),
                   plate=(0.006, 0.006, 0.007), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005),
                   textured=True, grain="tolex_grain", diamond=True),
+    "triple": dict(name="TRIPLE LEAD", covering=(0.62, 0.58, 0.47), piping=(0.012, 0.012, 0.012),
+                   plate=(0.006, 0.006, 0.007), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005),
+                   textured=True, grain="tolex_grain"),
 }
 
 
@@ -255,7 +258,8 @@ def materials(style):
     textured = style.get("textured", False)
     covering = croc_material if textured else tolex_material
     if "grain" in style:
-        covering = lambda color: material(style["grain"], tuple(2.2 * c + 0.012 for c in color), 0.5)
+        covering = lambda color: material(
+            style["grain"], tuple(2.2 * c + 0.012 for c in color) if max(color) < 0.05 else color, 0.5)
     return dict(
         covering=tweed_material() if style["covering"] is None else covering(style["covering"]),
         piping=material("piping", style["piping"], 0.35),
@@ -311,7 +315,7 @@ def build_head(style):
     chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
     textured = style.get("textured", False)
     diamond = style.get("diamond", False)
-    if diamond:
+    if diamond or "grain" in style:
         plate = material("plate", style["plate"], 0.4, 0.4)
     elif textured:
         plate = material("plate_brushed", (0.07, 0.07, 0.078), 0.34, 1.0)
@@ -363,6 +367,7 @@ KNOBS = {
     "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
     "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
     "pedal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
+    "triple": dict(skirt=(0.008, 0.008, 0.009), body=(0.012, 0.012, 0.014), metal=0.0, ridges=18),
     "rhythm": dict(skirt=(0.008, 0.008, 0.009), body=(0.55, 0.56, 0.58), metal=1.0, ridges=36),
     "nam": dict(skirt=(0.008, 0.008, 0.009), body=(0.62, 0.63, 0.66), metal=1.0, ridges=30),
 }

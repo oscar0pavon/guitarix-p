@@ -32,6 +32,13 @@ enum GxKnobName {
   GX_KNOB_RECT_TREBLE,
   GX_KNOB_RECT_MASTER,
   GX_KNOB_RECT_PRESENCE,
+  //of the Triple Lead engine
+  GX_KNOB_TRI_BASS,
+  GX_KNOB_TRI_MID,
+  GX_KNOB_TRI_TREBLE,
+  GX_KNOB_TRI_MASTER,
+  GX_KNOB_TRI_PRESENCE,
+  GX_KNOB_TRI_RESONANCE,
   //of the pedals, three each
   GX_KNOB_OD_DRIVE,
   GX_KNOB_OD_LEVEL,
@@ -47,7 +54,7 @@ enum GxKnobName {
 };
 
 //the amps, in the order of amp_designs
-enum { GX_AMP_COUNT = 8 };
+enum { GX_AMP_COUNT = 9 };
 enum GxMeter { GX_METER_INPUT, GX_METER_OUTPUT, GX_METERS };
 enum GxLevel { GX_LEVEL_NORMAL, GX_LEVEL_HIGH, GX_LEVEL_CLIPPED };
 
