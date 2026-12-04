@@ -67,6 +67,7 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       amp_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_label("Tubes"),
+      voicing_label("Voicing"),
       capture_button("Load .nam file"),
       cabinet_check("Cabinet on"),
       impulse_button("Load cabinet .wav"),
@@ -208,6 +209,11 @@ void StudioWindow::build_model_bar() {
     model_bar.set_halign(Gtk::ALIGN_CENTER);
     model_bar.pack_start(model_label, Gtk::PACK_SHRINK);
     model_bar.pack_start(model_box, Gtk::PACK_SHRINK);
+    for (const char *name : {"Tight", "Thick"}) {
+        voicing_box.append(name);
+    }
+    model_bar.pack_start(voicing_label, Gtk::PACK_SHRINK);
+    model_bar.pack_start(voicing_box, Gtk::PACK_SHRINK);
     model_bar.pack_start(replacement_label, Gtk::PACK_SHRINK, 12);
     model_bar.pack_start(capture_button, Gtk::PACK_SHRINK);
     model_bar.pack_start(capture_label, Gtk::PACK_SHRINK);
@@ -218,6 +224,7 @@ void StudioWindow::build_model_bar() {
         sigc::mem_fun(*this, &StudioWindow::show_replacements), 500);
 
     bind_choice(model_box, model_id);
+    bind_choice(voicing_box, "highgain.voicing");
 }
 
 void StudioWindow::build_cabinet_bar() {
@@ -328,6 +335,8 @@ void StudioWindow::show_capture_controls() {
     const bool tubes = !capture && !current_design(machine).high_gain;
     model_label.set_visible(tubes);
     model_box.set_visible(tubes);
+    voicing_label.set_visible(current_design(machine).high_gain);
+    voicing_box.set_visible(current_design(machine).high_gain);
     color_box.set_visible(!capture);
     capture_button.set_visible(capture);
     capture_label.set_visible(capture);

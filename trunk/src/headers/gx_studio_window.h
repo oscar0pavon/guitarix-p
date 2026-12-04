@@ -57,6 +57,8 @@ private:
     Gtk::Box model_bar;
     Gtk::Label model_label;
     Gtk::ComboBoxText model_box;
+    Gtk::Label voicing_label;
+    Gtk::ComboBoxText voicing_box;
     Gtk::Label replacement_label;
     Gtk::Button capture_button;
     Gtk::Label capture_label;

@@ -1,5 +1,13 @@
 # TODO
 
+## Next
+In this order:
+1. [x] Play High Gain with a real guitar (sounds good)
+2. [ ] Test loading a cabinet impulse (`.wav`) in NAM Capture and match its level
+3. [ ] Offer the cabinet impulse on High Gain and the tube amps, not only NAM Capture
+4. [ ] Bring High Gain closer to the capture, guided by step 1
+5. [ ] Studio presets with Save and Save As
+
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
 - [ ] Check noise and feedback on Modern Metal
@@ -13,15 +21,14 @@
 - [ ] List only Studio presets in the studio window, old banks stay in Classic view
 
 ## High Gain amp
-- [ ] Judge by ear with a real guitar against a lead capture of the same amp
 - [ ] It distorts less than the Gain 5 lead capture at the same input level
-- [ ] Voicing switch for the original 5150 lead values
+- [ ] Judge the Thick voicing by ear
 - [ ] Own name and artwork (it reuses the Modern Metal artwork)
 - [ ] Model the bias shift when a grid draws current
 - [ ] Switches for tighter bass, less fizz and more mids
 
 ## Sound
-- [ ] Judge the four amps and the cabinets by ear with a real guitar
+- [ ] Judge the tube amps and the cabinets by ear with a real guitar
 - [ ] Find why an existing config still plays up to 2.4 dB quieter than a fresh one
 - [ ] Check that Modern Metal chugs no longer sound like a bass
 - [ ] Keep effects switched on by the user when choosing an amp (choosing an amp switches them off)
@@ -48,8 +55,6 @@
 - [ ] Final name and logo
 
 ## NAM
-- [ ] Test loading a cabinet impulse (`.wav`), it builds but has not been run
-- [ ] Match the level of cabinet impulses
 - [ ] Match the level of other captures, only one was measured
 - [ ] Tone knobs start switched off; find a tone control that is flat at noon
 - [ ] Previous and next capture buttons

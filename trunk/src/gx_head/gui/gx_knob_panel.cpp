@@ -211,6 +211,8 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
         sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
     machine.signal_parameter_value<float>(bright_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
+    machine.signal_parameter_value<int>("highgain.voicing").connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
     for (const char *id : {"cab.select", cabinet_color_id}) {
         machine.signal_parameter_value<int>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));

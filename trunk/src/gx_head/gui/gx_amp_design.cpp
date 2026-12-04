@@ -144,6 +144,7 @@ const char *const studio_gain_id = "ui.studio_gain";
 const char *const nam_color_id = "ui.studio_nam_color";
 const char *const impulse_id = "ui.studio_impulse";
 const float impulse_trim = 0;
+const float thick_voicing_trim = 1.5;
 
 const std::vector<CabinetColor> nam_colors = {
     {"Black",  "nam_black"},
@@ -269,6 +270,9 @@ void match_level(gx_engine::GxMachineBase& machine) {
                                 (current_design(machine).capture &&
                                  machine.get_parameter_value<bool>("jconv_mono.on_off") ?
                                  impulse_trim : 0) +
+                                (current_design(machine).high_gain &&
+                                 machine.get_parameter_value<int>("highgain.voicing") ?
+                                 thick_voicing_trim : 0) +
                                 current_design(machine).level +
                                 machine.get_parameter_value<float>(studio_output_id));
 }

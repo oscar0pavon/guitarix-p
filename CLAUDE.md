@@ -62,7 +62,7 @@ Lower the output (`cabinettrim.level`) before measuring distortion: output clipp
 ## High Gain amp
 
 - `highgain` is a mono rack unit placed before `ampstack`, used with `tube.select` set to `noamp` and the tone stack off.
-- Stage and network values come from a 5150 II lead channel schematic. Networks are entered as resistors and capacitors in `gx_high_gain.cpp`.
+- Stage and network values come from a 5150 II lead channel schematic. Voicing Thick (`highgain.voicing`, `voicings` table) uses the original 5150 values and gets 1.5 dB more in `match_level`. Networks are entered as resistors and capacitors in `gx_high_gain.cpp`.
 - The 12AX7 model idles about 12% below the plate voltages printed on a related schematic. The power amp is a feedback soft clipper.
 - Schematics and captures are the user's files in `/root/amps` and stay out of the repository.
 - Compared with a Gain 5 lead capture on a synthetic chug with the 4x12 cabinet, High and Presence at 0.9 match the band balance within about 1 dB, except 250-400 Hz and above 6 kHz.

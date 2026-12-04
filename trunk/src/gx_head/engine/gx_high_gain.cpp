@@ -51,6 +51,28 @@ const double power_gain = 23;
 const double power_swing = 30;
 const double output_scale = 0.5;
 
+enum Voicing { tight, thick };
+
+struct VoicingParts {
+    double bright_capacitor;
+    double bright_resistor;        // 0: none
+    double second_coupling;
+    double stack_load;
+    double stack_snubber;
+    double treble_capacitor;
+};
+
+const VoicingParts voicings[] = {
+    {470e-12, 0,     1e-9,  47e3, 33e3, 470e-12},
+    {2.2e-9,  470e3, 22e-9, 33e3, 47e3, 570e-12},
+};
+
+const value_pair voicing_names[] = {
+    {"tight", N_("Tight")},
+    {"thick", N_("Thick")},
+    {0, 0}
+};
+
 double plate_current(double grid, double plate) {
     const double mu = 100, exponent = 1.4, kg1 = 1060, kp = 600, kvb = 300;
     if (plate <= 0) {
@@ -193,7 +215,7 @@ double PowerAmp::process(double in) {
 }
 
 HighGainAmp::HighGainAmp()
-    : PluginDef(), controls(), applied(), rate(), factor(1) {
+    : PluginDef(), controls(), applied(), voicing(), applied_voicing(), rate(), factor(1) {
     version = PLUGINDEF_VERSION;
     id = "highgain";
     name = N_("High Gain Amp");
@@ -219,13 +241,17 @@ void HighGainAmp::build_coupling() {
     const double rate_up = rate * factor;
     const double position = audio_taper(controls[pre]);
     enum { a, b, top, wiper, grid };
+    const VoicingParts& parts = voicings[applied_voicing];
 
     gx_circuit::Network& first = coupling[0];
     first.clear(5, grid);
     first.resistor(input, a, 48e3);
     first.capacitor(a, b, 22e-9);
     first.resistor(b, ground, 1e6);
-    first.capacitor(b, top, 470e-12);
+    first.capacitor(b, top, parts.bright_capacitor);
+    if (parts.bright_resistor > 0) {
+        first.resistor(b, top, parts.bright_resistor);
+    }
     first.resistor(top, ground, 1e6);
     first.resistor(top, wiper, (1 - position) * 1e6);
     first.resistor(wiper, ground, position * 1e6);
@@ -237,7 +263,7 @@ void HighGainAmp::build_coupling() {
     gx_circuit::Network& second = coupling[1];
     second.clear(3, 2);
     second.resistor(input, 0, 38e3);
-    second.capacitor(0, 1, 1e-9);
+    second.capacitor(0, 1, voicings[applied_voicing].second_coupling);
     second.resistor(1, 2, 470e3);
     second.resistor(2, ground, 1e6);
     second.capacitor(2, ground, miller);
@@ -271,16 +297,17 @@ void HighGainAmp::build_tone_stack() {
     const double m = controls[mid];
     const double p = audio_taper(controls[post]);
     const int low_end = nodes;
+    const VoicingParts& parts = voicings[applied_voicing];
 
     tone.clear(nodes + 1, out);
     tone.resistor(input, source, 3e3);
     tone.capacitor(source, coupled, 22e-9);
     tone.resistor(coupled, drive, 470e3);
-    tone.resistor(drive, ground, 47e3);
+    tone.resistor(drive, ground, parts.stack_load);
     tone.capacitor(drive, snub, 10e-9);
-    tone.resistor(snub, ground, 33e3);
+    tone.resistor(snub, ground, parts.stack_snubber);
 
-    tone.capacitor(drive, treble, 470e-12);
+    tone.capacitor(drive, treble, parts.treble_capacitor);
     tone.resistor(drive, slope, 47e3);
     tone.capacitor(slope, bass, 22e-9);
     tone.capacitor(slope, middle, 22e-9);
@@ -310,9 +337,11 @@ void HighGainAmp::build_output() {
 }
 
 void HighGainAmp::apply_controls() {
-    if (std::memcmp(controls, applied, sizeof(controls)) == 0) {
+    const int wanted = voicing == thick ? thick : tight;
+    if (wanted == applied_voicing && std::memcmp(controls, applied, sizeof(controls)) == 0) {
         return;
     }
+    applied_voicing = wanted;
     std::memcpy(applied, controls, sizeof(controls));
     build_coupling();
     build_tone_stack();
@@ -401,6 +430,8 @@ int HighGainAmp::regparam(const ParamReg& reg) {
         reg.registerFloatVar(list[i].id, list[i].name, "S", list[i].name,
                              &self.controls[i], list[i].value, 0.0, 1.0, 0.01, 0);
     }
+    reg.registerIntVar("highgain.voicing", N_("Voicing"), "S", N_("Voicing"),
+                       &self.voicing, tight, tight, thick, voicing_names);
     return 0;
 }
 
@@ -412,6 +443,7 @@ int HighGainAmp::load_ui(const UiBuilder& builder, int form) {
     builder.create_master_slider("highgain.pre", N_("Pre"));
     builder.closeBox();
     builder.openHorizontalBox("");
+    builder.create_selector("highgain.voicing", N_("Voicing"));
     builder.create_small_rackknob("highgain.pre", N_("Pre"));
     builder.create_small_rackknob("highgain.low", N_("Low"));
     builder.create_small_rackknob("highgain.mid", N_("Mid"));

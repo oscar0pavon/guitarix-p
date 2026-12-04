@@ -86,6 +86,8 @@ private:
 
     float controls[control_count];
     float applied[control_count];
+    int voicing;
+    int applied_voicing;
     double rate;
     unsigned int factor;
     gx_resample::SimpleResampler resampler;
