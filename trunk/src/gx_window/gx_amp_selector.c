@@ -125,6 +125,16 @@ static void outline(PColor color, float x, float y, float width, float height,
   rect(color, x + width - line, y, line, height);
 }
 
+float gx_unit(void) { return unit(); }
+
+void gx_rect(bool lit, float x, float y, float width, float height) {
+  rect(lit ? white : black, x, y, width, height);
+}
+
+void gx_outline(float x, float y, float width, float height) {
+  outline(white, x, y, width, height, LINE * unit());
+}
+
 static void ring(PColor color, float x, float y, float radius, float line) {
   int steps = (int)(radius * 7) + 8;
   for (int i = 0; i < steps; i++) {
@@ -204,6 +214,11 @@ static void cab_icon(int cab, bool selected) {
            x + (column + 0.5f) / cabs[cab].columns * CAB_SIZE * u,
            y + (row + 0.5f) / cabs[cab].rows * CAB_SIZE * u,
            cabs[cab].radius * u, LINE * u);
+}
+
+void gx_circle(bool lit, float x, float y, float radius) {
+  static const PColor faded = {0.12f, 0.12f, 0.12f};
+  ring(lit ? white : faded, x, y, radius, LINE * unit());
 }
 
 int gx_amp_selector_at(float x, float y) {

@@ -20,6 +20,8 @@
 #include <pengine/text.h>
 
 #include "gx_amp_selector.h"
+#include "gx_gig_bar.h"
+#include "gx_top_bar.h"
 #include "gx_knob_input.h"
 #include "gx_window.h"
 
@@ -81,6 +83,8 @@ static atomic_int shown_cab = -1;
 static atomic_uint changes;
 
 unsigned gx_amp_scene_changes(void) { return atomic_load(&changes); }
+
+void gx_amp_scene_changed(void) { atomic_fetch_add(&changes, 1); }
 static bool loaded;
 static PShader shader;
 static PEnvironment lights;
@@ -97,7 +101,9 @@ static _Atomic float positions[GX_KNOB_COUNT];
 static const char *const knob_names[GX_KNOB_COUNT] = {
     "gain",   "bass",   "mid",       "treble",      "master",
     "presence", "depth", "output",   "low",         "hg_mid",
-    "high",   "post",   "resonance", "hg_presence"};
+    "high",   "post",   "resonance", "hg_presence",
+    //flat ones, not found in a layout
+    "",       "",       ""};
 
 void gx_window_show_amp(int amp) {
   atomic_store(&shown_amp, amp);
@@ -132,6 +138,12 @@ void gx_window_enable_knob(enum GxKnobName knob, bool on) {
 
 void gx_amp_scene_turn_knob(int knob, float position) {
   atomic_store(&positions[knob], position);
+}
+
+float gx_amp_scene_knob_value(int knob) { return atomic_load(&values[knob]); }
+
+bool gx_amp_scene_knob_enabled(int knob) {
+  return atomic_load(&enabled[knob]);
 }
 
 static bool is_enabled(const Knob *knob) {
@@ -298,7 +310,7 @@ int gx_amp_scene_knob_at(float x, float y) {
         glm_vec2_distance(edge, centre))
       return knob->name;
   }
-  return -1;
+  return gx_top_bar_knob_at(x, y);
 }
 
 static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
@@ -348,6 +360,8 @@ static void draw_labels(PRenderTarget *target, const Amp *amp,
                  point[0] - pe_text_width(text) / 2, point[1]);
   }
   gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
+  gx_top_bar_draw();
+  gx_gig_bar_draw();
   pe_text_end();
 }
 

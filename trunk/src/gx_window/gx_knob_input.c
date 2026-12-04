@@ -7,6 +7,8 @@
 
 #include "gx_amp_scene.h"
 #include "gx_amp_selector.h"
+#include "gx_gig_bar.h"
+#include "gx_top_bar.h"
 
 #define DRAG_PIXELS 200.0f
 #define FINE_DRAG_PIXELS 1000.0f
@@ -36,6 +38,12 @@ static void turn(const GxWindowHost *host, int knob, float position) {
 static void press(const GxWindowHost *host) {
   static int last_knob = -1;
   static double last_press;
+
+  if (gx_gig_bar_click(host, mouse.x, mouse.y))
+    return;
+
+  if (gx_top_bar_click(host, mouse.x, mouse.y))
+    return;
 
   int view = gx_view_button_at(mouse.x, mouse.y);
   if (view >= 0) {
@@ -94,13 +102,20 @@ void gx_knob_input(const GxWindowHost *host) {
   static bool was_pressed;
   bool pressed = mouse.left.pressed;
 
-  if (pressed && !was_pressed)
+  //a tap can be over before this reads the button as held
+  bool released = key_released(&mouse.left);
+
+  if ((pressed || released) && !was_pressed)
     press(host);
-  else if (!pressed)
+
+  if (!pressed)
     dragged = -1;
-  else if (dragged >= 0)
+  else if (was_pressed && dragged >= 0)
     drag(host);
   was_pressed = pressed;
+
+  if (mouse.wheel != 0 && gx_gig_bar_scroll(mouse.wheel))
+    mouse.wheel = 0;
 
   if (mouse.wheel != 0) {
     int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);

@@ -13,11 +13,14 @@ void gx_amp_scene_update(void);
 
 /* Counts what the host has changed. Safe to call from any thread. */
 unsigned gx_amp_scene_changes(void);
+void gx_amp_scene_changed(void);
 
 /* The working knob under a point of the window, or -1. */
 int gx_amp_scene_knob_at(float x, float y);
 
 float gx_amp_scene_knob_position(int knob);
+float gx_amp_scene_knob_value(int knob);
+bool gx_amp_scene_knob_enabled(int knob);
 
 /* Moves a knob ahead of the host's answer. */
 void gx_amp_scene_turn_knob(int knob, float position);

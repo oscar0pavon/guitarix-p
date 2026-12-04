@@ -9,6 +9,13 @@
 //what the window shows: the head alone, or all of the gig
 enum GxView { GX_VIEW_HEAD, GX_VIEW_GIG, GX_VIEWS };
 
+//the sizes of the flat controls are in this many pixels
+float gx_unit(void);
+void gx_rect(bool lit, float x, float y, float width, float height);
+void gx_outline(float x, float y, float width, float height);
+//dimmed when not lit
+void gx_circle(bool lit, float x, float y, float radius);
+
 enum GxView gx_view(void);
 void gx_show_view(enum GxView view);
 int gx_view_button_at(float x, float y);

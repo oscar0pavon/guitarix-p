@@ -264,6 +264,9 @@ GxMachine::GxMachine(gx_system::CmdlineOptions& options_):
     pmap.reg_non_midi_par("ui.studio_cabinet_color", (int*)0, true, 2, 0, 4);
     pmap.reg_non_midi_par("ui.studio_gain", (float*)0, false, 0.5, 0.0, 1.0, 0.01);
     pmap.reg_non_midi_par("ui.studio_output", (float*)0, false, 0.0, -20.0, 20.0, 0.1);
+    // where the Gain and Output knobs of a gig were, see gx_gigs.cpp
+    pmap.reg_non_midi_par("ui.gig_gain", (float*)0, true, 0.5, 0.0, 1.0, 0.01);
+    pmap.reg_non_midi_par("ui.gig_output", (float*)0, true, 0.0, -20.0, 20.0, 0.1);
     pmap.reg_non_midi_par("system.stick_tuner", (bool*)0, false);
     BoolParameter& mp = pmap.reg_par("system.midiout_tuner", "Tuner midi output",(bool*)0, false, false)->getBool();
     mp.signal_changed().connect(

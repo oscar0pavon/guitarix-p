@@ -143,6 +143,7 @@ def build(bld):
         './gui/gx_knob_panel.cpp',
         './gui/gx_level_meter.cpp',
         './gui/gx_pedal_board.cpp',
+        './gui/gx_gigs.cpp',
         './gui/gx_pengine_window.cpp',
         './gui/gx_studio_window.cpp',
         './gui/gx_main.cpp',
@@ -310,7 +311,8 @@ def build(bld):
     uselib += ['librtneural']
     bld.stlib(
         source = ['../gx_window/gx_window.c', '../gx_window/gx_amp_scene.c',
-                  '../gx_window/gx_knob_input.c', '../gx_window/gx_amp_selector.c'],
+                  '../gx_window/gx_knob_input.c', '../gx_window/gx_amp_selector.c',
+                  '../gx_window/gx_gig_bar.c', '../gx_window/gx_top_bar.c'],
         target = 'gx_window',
         cflags = ['-fcommon'],
         use = 'PENGINE',

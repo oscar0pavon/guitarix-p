@@ -17,13 +17,16 @@ In this order:
 - [ ] Switch them by clicking the name
 - [x] Amp selector, the head and its knobs follow the selected amp
 - [x] Cabinet selector
-- [ ] Gigs: save and load a head, cabinet and knobs under a name (one gig is one sound; they replace presets)
+- [x] Gigs: save and load a sound under a name (one gig is one sound; they replace presets)
+- [ ] Delete and rename gigs
+- [ ] Load the last gig and view on start
+- [ ] Show that the loaded gig has unsaved changes
 - [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
 - [ ] Judge the cabinet shapes and the occlusion strength by eye
 - [x] Head only view and full gig view
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
-- [ ] Top bar: input, gate, output
+- [x] Top bar: input, gate, output, meters, mute
 - [ ] Bright switch of Crystal Clean, power switch on the lamp
 - [ ] NAM: cabinet color, loading a capture and a cabinet impulse
 - [x] Knob labels and scale dots
@@ -39,8 +42,8 @@ In this order:
 ## Removing the studio window
 The classic window stays. In this order:
 1. [x] Move the logic the studio window carried into `AmpFollower`
-2. [ ] Gigs, with keyboard input for their names
-3. [ ] Input, gate, meters and mute
+2. [x] Gigs, with keyboard input for their names
+3. [x] Input, gate, meters and mute
 4. [ ] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
 5. [ ] File list drawn with pfonts, then NAM captures and cabinet impulses
 6. [ ] Pedals

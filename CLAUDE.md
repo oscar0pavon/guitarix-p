@@ -24,6 +24,8 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - Knob names are drawn with pfonts (`pengine/text.h`) over the models; the font is loaded again when the window size changes them. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head follow `head_controls` in `gx_knob_panel.cpp`.
+- A gig is a preset in the bank `Gigs` (`gx_gigs.cpp`). Presets skip `ui.studio_gain` and `ui.studio_output`, so a gig keeps them in `ui.gig_gain` and `ui.gig_output`; only `Gigs::load` reads those. `gx_gig_bar.c` draws the controls and takes typed text through `pe_input_text`.
+- `gx_top_bar.c` draws the flat Input, Gate and Output knobs, meters and Mute. Its knobs are ordinary `GxKnobName` entries. Meters do not count in `changes`, so they alone keep the idle frame rate.
 - Two views, `GxView`: the head alone and the gig. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet row only exists in the gig view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
