@@ -95,6 +95,7 @@ public:
     MaxLevel maxlevel;
     InputMeter inputmeter;
     CabinetTrim cabinettrim;
+    HighGainAmp highgain;
     OscilloscopeAdapter oscilloscope;
     ConvolverMonoAdapter mono_convolver;
     ConvolverStereoAdapter stereo_convolver;

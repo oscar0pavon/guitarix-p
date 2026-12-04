@@ -36,13 +36,17 @@ Guitarix can also load up LADSPA and LV2 plugins to comply the effect chain.
 
 This fork opens a new window styled like a real amp stack, on the same audio engine.
 
-- Four amps, each with its own look and sound: Crystal Clean, Vintage Blues, Classic Rock and Modern Metal.
-  Choosing one sets the tubes, tone stack, cabinet, noise gate and knobs.
+- Four amps built on guitarix's tube models, each with its own look and sound: Crystal Clean, Vintage Blues, Classic Rock
+  and Modern Metal. Choosing one sets the tubes, tone stack, cabinet, noise gate and knobs.
+- High Gain amp that distorts by itself, a new engine module (`highgain`) with Gain, Low, Mid, High, Post, Resonance and
+  Presence. It follows the lead channel of a published high gain head schematic: six tube stages, tone stack, recovery stage
+  and a simplified power amp. It is an early version: it distorts less than a capture of the real amp, has only been judged by
+  measurement, and reuses the Modern Metal artwork. It is not affiliated with or endorsed by any amp maker.
 - Amp head with Gain, Drive, Bass, Middle, Treble, Presence and Master. The lamp switches the tone stack and presence on and off.
 - Choosing an amp starts from a clean sound: rack effects off and cabinet tone reset. Cabinet models play at matching levels.
 - Each amp has its own knob style and set of controls. Crystal Clean has a Bright switch.
 - Pedal board with Overdrive and Distortion left of the amp. Each amp switches on its usual pedals, which provide most of the distortion.
-- Guitarix's tube models give little distortion at moderate settings, so Classic Rock and Modern Metal rely on the pedals. With them switched off these amps sound almost clean.
+- Guitarix's own tube models give little distortion at moderate settings, so Classic Rock and Modern Metal rely on the pedals. With them switched off these amps sound almost clean.
 - NAM Capture amp that loads your own `.nam` file, with six colors and a switch to turn the cabinet off. It can also load a cabinet impulse (`.wav`) in place of the guitarix cabinet. No captures or impulses are included.
 - Cabinet selector with the matching speaker layout, and a separate cabinet color.
 - Top bar with Input, Gate, preset selector, Mute and Output, with input and output level meters.

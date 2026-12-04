@@ -274,8 +274,9 @@ void StudioWindow::bind_choice(Gtk::ComboBoxText& box, const char *id) {
 }
 
 bool StudioWindow::show_replacements() {
-    const bool capture = current_design(machine).capture;
-    const std::string names = capture ? "" : active_replacements(machine);
+    const AmpDesign& design = current_design(machine);
+    const std::string names = design.capture || design.high_gain ?
+        "" : active_replacements(machine);
     impulse_check.set_label(has_impulse() ?
         impulse_settings(machine).getIRFile().substr(0, 28) : "No impulse loaded");
     impulse_check.set_sensitive(has_impulse());
@@ -324,8 +325,9 @@ void StudioWindow::choose_impulse() {
 
 void StudioWindow::show_capture_controls() {
     const bool capture = current_design(machine).capture;
-    model_label.set_visible(!capture);
-    model_box.set_visible(!capture);
+    const bool tubes = !capture && !current_design(machine).high_gain;
+    model_label.set_visible(tubes);
+    model_box.set_visible(tubes);
     color_box.set_visible(!capture);
     capture_button.set_visible(capture);
     capture_label.set_visible(capture);

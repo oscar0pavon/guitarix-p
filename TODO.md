@@ -12,6 +12,14 @@
 - [ ] Keep Input and Output fixed when switching (proposed, not decided)
 - [ ] List only Studio presets in the studio window, old banks stay in Classic view
 
+## High Gain amp
+- [ ] Judge by ear with a real guitar against a lead capture of the same amp
+- [ ] It distorts less than the Gain 5 lead capture at the same input level
+- [ ] Voicing switch for the original 5150 lead values
+- [ ] Own name and artwork (it reuses the Modern Metal artwork)
+- [ ] Model the bias shift when a grid draws current
+- [ ] Switches for tighter bass, less fizz and more mids
+
 ## Sound
 - [ ] Judge the four amps and the cabinets by ear with a real guitar
 - [ ] Find why an existing config still plays up to 2.4 dB quieter than a fresh one

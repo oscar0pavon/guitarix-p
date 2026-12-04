@@ -1,6 +1,6 @@
 # Guitarix, personal fork
 
-The goal is a realistic amp-style GUI on top of the unchanged guitarix audio engine.
+The goal is a realistic amp-style GUI on top of the guitarix audio engine. The existing engine modules stay unchanged; the fork adds its own.
 Open work is listed in [TODO.md](TODO.md).
 
 ## Build and run
@@ -25,6 +25,8 @@ All commands run from `trunk/`.
 | `src/gx_head/gui/gx_level_meter.cpp` | Input and output meters |
 | `src/gx_head/gui/gx_knob.cpp` | Knob drawing, dragging, parameter binding |
 | `tools/render_studio_art.py` | Blender script that renders the artwork |
+| `src/gx_head/engine/gx_high_gain.cpp` | The High Gain amp: tube stages, tone stack, power amp (unit `highgain`) |
+| `src/gx_head/engine/gx_circuit.cpp` | Solver for the resistor and capacitor networks between its stages |
 
 - `gx_main_window.cpp` opens the studio window. The classic window stays reachable from it.
 - A knob is bound to an engine parameter by its string ID (`KnobSpec`).
@@ -42,7 +44,7 @@ blender -b -P tools/render_studio_art.py -- src/gx_head/builder
 
 ## Distortion
 
-The tube models (`tube.select`) give little distortion at moderate settings. Heavy distortion comes from the pedals.
+The tube models (`tube.select`) give little distortion at moderate settings. In the amps built on them, heavy distortion comes from the pedals.
 
 THD of a 220 Hz sine, input amplitude 0.03 / 0.1 / 0.4, measured with the output turned down so nothing clips after the amp:
 
@@ -56,6 +58,14 @@ THD of a 220 Hz sine, input amplitude 0.03 / 0.1 / 0.4, measured with the output
 | Multi Band Distortion (`gx_distortion`), drive 0.7 | 4 / 29 / 44 |
 
 Lower the output (`cabinettrim.level`) before measuring distortion: output clipping looks like amp distortion.
+
+## High Gain amp
+
+- `highgain` is a mono rack unit placed before `ampstack`, used with `tube.select` set to `noamp` and the tone stack off.
+- Stage and network values come from a 5150 II lead channel schematic. Networks are entered as resistors and capacitors in `gx_high_gain.cpp`.
+- The 12AX7 model idles about 12% below the plate voltages printed on a related schematic. The power amp is a feedback soft clipper.
+- Schematics and captures are the user's files in `/root/amps` and stay out of the repository.
+- Compared with a Gain 5 lead capture on a synthetic chug with the 4x12 cabinet, High and Presence at 0.9 match the band balance within about 1 dB, except 250-400 Hz and above 6 kHz.
 
 ## Testing the GUI
 

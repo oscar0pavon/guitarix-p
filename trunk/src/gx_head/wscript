@@ -82,6 +82,8 @@ def build(bld):
         'engine/gx_paramtable.cpp',
         'engine/gx_convolver.cpp',
         'engine/gx_resampler.cpp',
+        'engine/gx_circuit.cpp',
+        'engine/gx_high_gain.cpp',
         'engine/gx_system.cpp',
         'engine/gx_logging.cpp',
         'engine/gx_pluginloader.cpp',

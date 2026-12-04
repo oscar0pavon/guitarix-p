@@ -61,6 +61,7 @@ struct AmpDesign {
     Color ink;
     Color lamp;
     bool capture;
+    bool high_gain;
 };
 
 struct CabinetColor {

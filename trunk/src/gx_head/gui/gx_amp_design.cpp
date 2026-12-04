@@ -36,6 +36,7 @@ const std::pair<const char*, const char*> replacements[] = {
     {"RTNeural",         "srtneural.on_off"},
     {"RTNeural Multi",   "mrtneural.on_off"},
     {"Convolver",        "jconv_mono.on_off"},
+    {"High Gain",        "highgain.on_off"},
 };
 
 struct CabinetModel {
@@ -118,6 +119,23 @@ void select(gx_engine::GxMachineBase& machine, const char *id, const std::string
     gx_print_warning("studio", Glib::ustring::compose("%1 has no value %2", id, value));
 }
 
+void select_high_gain(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
+    const std::pair<const char*, float> knobs[] = {
+        {"highgain.low", design.bass},
+        {"highgain.mid", design.middle},
+        {"highgain.high", design.treble},
+        {"highgain.post", 0.3},
+        {"highgain.resonance", 0.5},
+        {"highgain.presence", design.presence},
+    };
+    for (const auto& knob : knobs) {
+        machine.set_parameter_value(knob.first, knob.second);
+    }
+    select(machine, "highgain.pp", "pre");
+    machine.set_parameter_value("highgain.position", 20);
+    machine.set_parameter_value("highgain.on_off", true);
+}
+
 } // namespace
 
 const char *const amp_design_id = "ui.studio_amp";
@@ -165,6 +183,10 @@ const std::vector<AmpDesign> amp_designs = {
      {-12, 12}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.50, 1.0,
      {false, 0.35}, {false, 0.5},
      0.0, false, true, light_ink, {0.9, 0.9, 0.95}, true},
+    {"metal", "High Gain", "noamp", "JCM-800", "4x12",
+     {0.0, 1.0}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.90, 0.90,
+     {false, 0.35}, {false, 0.5},
+     -1.4, true, true, light_ink, {1.0, 0.12, 0.06}, false, true},
 };
 
 std::string head_artwork(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
@@ -258,6 +280,10 @@ void apply_gain(gx_engine::GxMachineBase& machine) {
         machine.set_parameter_value("nam.input", design.preamp.at(position));
         return;
     }
+    if (design.high_gain) {
+        machine.set_parameter_value("highgain.pre", design.preamp.at(position));
+        return;
+    }
     machine.set_parameter_value("amp2.stage1.Pregain", design.preamp.at(position));
     machine.set_parameter_value("gxdistortion.drive", design.drive.at(position));
 }
@@ -297,15 +323,20 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
-    machine.set_parameter_value("amp.tonestack.on_off", !design.capture);
-    machine.set_parameter_value("con.on_off", !design.capture);
+    const bool tube_amp = !design.capture && !design.high_gain;
+    machine.set_parameter_value("amp.tonestack.on_off", tube_amp);
+    machine.set_parameter_value("con.on_off", tube_amp);
     if (design.capture) {
         select(machine, "nam.pp", "pre");
         machine.set_parameter_value("nam.position", 20);
         machine.set_parameter_value("nam.output", 0.0f);
         machine.set_parameter_value("nam.on_off", true);
     } else {
-        machine.set_parameter_value(cabinet_color_id, index);
+        machine.set_parameter_value(cabinet_color_id,
+                                    std::min<int>(index, cabinet_colors.size() - 1));
+    }
+    if (design.high_gain) {
+        select_high_gain(machine, design);
     }
     machine.set_parameter_value("cab.on_off", true);
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);

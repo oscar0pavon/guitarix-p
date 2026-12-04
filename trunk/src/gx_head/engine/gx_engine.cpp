@@ -462,6 +462,7 @@ void GxEngine::load_static_plugins() {
     pl.add(&tonestack.plugin,                     PLUGIN_POS_RACK, PGN_GUI);
     pl.add(&cabinet.plugin,                       PLUGIN_POS_RACK, PGN_GUI);
     pl.add(&preamp.plugin,                        PLUGIN_POS_RACK, PGN_GUI);
+    pl.add(&highgain,                             PLUGIN_POS_RACK, PGN_GUI);
     pl.add(&neural_amp.plugin,                    PLUGIN_POS_RACK, PGN_GUI);
     pl.add(&sneural_amp.plugin,                   PLUGIN_POS_RACK, PGN_GUI);
     pl.add(&mneural_amp.plugin,                   PLUGIN_POS_RACK, PGN_GUI);
