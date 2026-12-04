@@ -24,6 +24,12 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - Knob names are drawn with pfonts (`pengine/text.h`) over the models; the font is loaded again when the window size changes them. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head follow `head_controls` in `gx_knob_panel.cpp`.
+- Two views, `GxView`: the head alone and the gig. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet row only exists in the gig view.
+- The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
+- To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
+- Cabinets are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
+- Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
+- The models fill much of `ENGINE_MEMORY`; when it runs out pengine prints `Array growth failed` and hangs.
 - It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the GTK main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
 - A working knob needs a `GxKnobName`, its name in `knob_names` (as in the layout file) and a parameter in `bindings`. The bindings are those of the full head in `gx_knob_panel.cpp`; Gain is also followed by `apply_gain`. A switched off knob is lit by `dim_lights` and its name faded.
 - The guitarix JSON-RPC `set` (`-p PORT`) takes switches as `0` or `1`, not `true`.

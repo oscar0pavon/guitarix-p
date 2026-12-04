@@ -3,10 +3,24 @@
 
 #include <stdbool.h>
 
-/* The rows of head and cabinet icons under the amp, drawn flat over the scene. */
+/* The flat controls drawn over the scene: the two views at the top, and under
+ * the amp the rows of head and cabinet icons. */
+
+//what the window shows: the head alone, or all of the gig
+enum GxView { GX_VIEW_HEAD, GX_VIEW_GIG, GX_VIEWS };
+
+enum GxView gx_view(void);
+void gx_show_view(enum GxView view);
+int gx_view_button_at(float x, float y);
 
 const char *gx_amp_key(int amp);
 bool gx_amp_has_dark_plate(int amp);
+
+//the 3D models of the cabinets
+enum GxCabShape { GX_CAB_SLANT, GX_CAB_VERTICAL, GX_CAB_WIDE, GX_CAB_SMALL,
+                  GX_CAB_SHAPES };
+const char *gx_cab_shape_file(enum GxCabShape shape);
+enum GxCabShape gx_cab_shape(int cab);
 
 /* Call between pe_text_begin() and pe_text_end(). */
 void gx_amp_selector_draw(int amp, int cab);

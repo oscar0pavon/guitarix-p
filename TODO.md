@@ -18,16 +18,19 @@ In this order:
 - [x] Amp selector, the head and its knobs follow the selected amp
 - [x] Cabinet selector
 - [ ] Gigs: save and load a head, cabinet and knobs under a name (one gig is one sound; they replace presets)
-- [ ] 3D cabinet under the head
+- [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
+- [ ] Judge the cabinet shapes and the occlusion strength by eye
+- [x] Head only view and full gig view
+- [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [ ] Top bar: input, gate, output
 - [ ] Bright switch of Crystal Clean, power switch on the lamp
 - [ ] NAM: cabinet color, loading a capture and a cabinet impulse
 - [x] Knob labels and scale dots
 - [x] Show the value while turning a knob
-- [ ] Bake textures and ambient occlusion, compare with the studio window render
+- [ ] Bake textures, compare with the studio window render
 - [ ] Interface to read and set parameters and read the meters
-- [ ] Draw only when something changes, or follow vsync (it sleeps 16 ms per frame now)
+- [ ] Draw only when something changes (it draws at 30 frames a second, 10 when idle)
 - [ ] Reopen after closing it
 - [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)
 - [ ] Free the models, lights and shadow map before pengine closes (validation reports them)

@@ -1,6 +1,7 @@
 #include "gx_amp_selector.h"
 
 #include <math.h>
+#include <stdatomic.h>
 
 #include <pfonts/vulkan.h>
 
@@ -21,6 +22,10 @@
 #define HEAD_BOTTOM (CAB_BOTTOM + CAB_SIZE + 22.0f)
 #define LINE 2.5f
 #define NAME_RISE 10.0f
+#define VIEW_CELL 64.0f
+#define VIEW_WIDTH 44.0f
+#define VIEW_HEIGHT 40.0f
+#define VIEW_TOP 12.0f
 
 //as amp_designs: what the art is called, the name shown and the faceplate
 static const struct {
@@ -39,12 +44,20 @@ static const struct {
   const char *name;
   int columns, rows;
   float radius;
+  enum GxCabShape shape;
 } cabs[GX_CAB_COUNT] = {
-    {"4x12", 2, 2, 10},      {"2x12", 2, 1, 10},   {"1x12", 1, 1, 16},
-    {"4x10", 2, 2, 8},       {"2x10", 2, 1, 8},    {"High Gain", 2, 2, 10},
-    {"Twin", 2, 1, 10},      {"Bassman", 2, 2, 8}, {"Marshall", 2, 2, 10},
-    {"AC-30", 2, 1, 10},     {"Princeton", 1, 1, 16},
-    {"A2", 1, 1, 16},
+    {"4x12", 2, 2, 10, GX_CAB_SLANT},
+    {"2x12", 2, 1, 10, GX_CAB_VERTICAL},
+    {"1x12", 1, 1, 16, GX_CAB_SMALL},
+    {"4x10", 2, 2, 8, GX_CAB_SLANT},
+    {"2x10", 2, 1, 8, GX_CAB_WIDE},
+    {"High Gain", 2, 2, 10, GX_CAB_SLANT},
+    {"Twin", 2, 1, 10, GX_CAB_WIDE},
+    {"Bassman", 2, 2, 8, GX_CAB_SLANT},
+    {"Marshall", 2, 2, 10, GX_CAB_SLANT},
+    {"AC-30", 2, 1, 10, GX_CAB_WIDE},
+    {"Princeton", 1, 1, 16, GX_CAB_SMALL},
+    {"A2", 1, 1, 16, GX_CAB_SMALL},
 };
 
 static const PColor white = {0.75f, 0.75f, 0.75f};
@@ -52,7 +65,22 @@ static const PColor black = {0.004f, 0.004f, 0.004f};
 
 const char *gx_amp_key(int amp) { return amps[amp].key; }
 
+static _Atomic int view = GX_VIEW_GIG;
+
+enum GxView gx_view(void) { return atomic_load(&view); }
+
+void gx_show_view(enum GxView shown) { atomic_store(&view, shown); }
+
 bool gx_amp_has_dark_plate(int amp) { return amps[amp].dark_plate; }
+
+const char *gx_cab_shape_file(enum GxCabShape shape) {
+  static const char *const files[GX_CAB_SHAPES] = {
+      "studio3d_cab_slant.glb", "studio3d_cab_vertical.glb",
+      "studio3d_cab_wide.glb", "studio3d_cab_small.glb"};
+  return files[shape];
+}
+
+enum GxCabShape gx_cab_shape(int cab) { return cabs[cab].shape; }
 
 static float unit(void) {
   return fminf(pe_window_width / 1220.0f, pe_window_height / 1080.0f);
@@ -68,9 +96,13 @@ static float top_of(float bottom, float height) {
   return pe_window_height - (bottom + height) * unit();
 }
 
+//the head row takes the place of the cabinet row where there is none
+static float head_bottom(void) {
+  return gx_view() == GX_VIEW_GIG ? HEAD_BOTTOM : CAB_BOTTOM;
+}
+
 static int icon_at(float x, float y, int count, float cell, float width,
-                   float bottom, float height) {
-  float top = top_of(bottom, height);
+                   float top, float height) {
   if (y < top || y > top + height * unit())
     return -1;
   for (int i = 0; i < count; i++) {
@@ -155,7 +187,7 @@ static void box(bool selected, float x, float y, float width, float height) {
 static void head_icon(int amp, bool selected) {
   float u = unit();
   float x = left_of(amp, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH);
-  float y = top_of(HEAD_BOTTOM, HEAD_HEIGHT);
+  float y = top_of(head_bottom(), HEAD_HEIGHT);
   box(selected, x, y, HEAD_WIDTH * u, HEAD_HEIGHT * u);
   grille(amp, selected ? black : white, x, y, u);
 }
@@ -175,12 +207,40 @@ static void cab_icon(int cab, bool selected) {
 }
 
 int gx_amp_selector_at(float x, float y) {
-  return icon_at(x, y, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH, HEAD_BOTTOM,
-                 HEAD_HEIGHT);
+  return icon_at(x, y, GX_AMP_COUNT, HEAD_CELL, HEAD_WIDTH,
+                 top_of(head_bottom(), HEAD_HEIGHT), HEAD_HEIGHT);
 }
 
 int gx_cab_selector_at(float x, float y) {
-  return icon_at(x, y, GX_CAB_COUNT, CAB_CELL, CAB_SIZE, CAB_BOTTOM, CAB_SIZE);
+  if (gx_view() != GX_VIEW_GIG)
+    return -1;
+  return icon_at(x, y, GX_CAB_COUNT, CAB_CELL, CAB_SIZE,
+                 top_of(CAB_BOTTOM, CAB_SIZE), CAB_SIZE);
+}
+
+int gx_view_button_at(float x, float y) {
+  return icon_at(x, y, GX_VIEWS, VIEW_CELL, VIEW_WIDTH, VIEW_TOP * unit(),
+                 VIEW_HEIGHT);
+}
+
+//a head alone, and a head on its cabinet
+static void view_button(enum GxView shown) {
+  float u = unit(), line = LINE * u;
+  float x = left_of(shown, GX_VIEWS, VIEW_CELL, VIEW_WIDTH), y = VIEW_TOP * u;
+  float width = VIEW_WIDTH * u;
+
+  if (shown == GX_VIEW_HEAD) {
+    outline(white, x, y + 10 * u, width, 20 * u, line);
+    rect(white, x + 7 * u, y + 22 * u, width - 14 * u, line);
+  } else {
+    outline(white, x, y, width, 12 * u, line);
+    outline(white, x, y + 15 * u, width, 25 * u, line);
+    ring(white, x + width * 0.3f, y + 27.5f * u, 7 * u, line);
+    ring(white, x + width * 0.7f, y + 27.5f * u, 7 * u, line);
+  }
+
+  if (shown == gx_view())
+    rect(white, x + width / 2 - 3 * u, y + (VIEW_HEIGHT + 5) * u, 6 * u, 6 * u);
 }
 
 static void centred_text(const char *text, float centre, float baseline) {
@@ -189,18 +249,23 @@ static void centred_text(const char *text, float centre, float baseline) {
 }
 
 void gx_amp_selector_draw(int amp, int cab) {
+  for (int i = 0; i < GX_VIEWS; i++)
+    view_button(i);
+
   for (int i = 0; i < GX_AMP_COUNT; i++)
     head_icon(i, i == amp);
-  for (int i = 0; i < GX_CAB_COUNT; i++)
-    cab_icon(i, i == cab);
-
   int hovered = gx_amp_selector_at(mouse.x, mouse.y);
   centred_text(amps[hovered >= 0 ? hovered : amp].name, pe_window_width / 2.0f,
-               top_of(HEAD_BOTTOM, HEAD_HEIGHT) - NAME_RISE * unit());
+               top_of(head_bottom(), HEAD_HEIGHT) - NAME_RISE * unit());
 
-  for (int i = 0; i < GX_CAB_COUNT; i++)
+  if (gx_view() != GX_VIEW_GIG)
+    return;
+
+  for (int i = 0; i < GX_CAB_COUNT; i++) {
+    cab_icon(i, i == cab);
     centred_text(cabs[i].name,
                  left_of(i, GX_CAB_COUNT, CAB_CELL, CAB_SIZE) +
                      CAB_SIZE / 2 * unit(),
                  pe_window_height - CAPTION_BASELINE * unit());
+  }
 }

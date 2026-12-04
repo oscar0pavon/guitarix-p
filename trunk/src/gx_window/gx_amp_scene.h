@@ -11,6 +11,9 @@ bool gx_amp_scene_load(const char *art_directory);
  * draws. */
 void gx_amp_scene_update(void);
 
+/* Counts what the host has changed. Safe to call from any thread. */
+unsigned gx_amp_scene_changes(void);
+
 /* The working knob under a point of the window, or -1. */
 int gx_amp_scene_knob_at(float x, float y);
 

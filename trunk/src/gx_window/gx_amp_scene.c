@@ -23,32 +23,42 @@
 #include "gx_knob_input.h"
 #include "gx_window.h"
 
-enum { KNOBS_MAX = 8, SHADOW_SIZE = 2048 };
+enum { KNOBS_MAX = 8, SHADOW_SIZE = 4096, DEPTH_SIZE = 2048 };
+
+//how far a surface hides its neighbours from the light around
+#define OCCLUSION_RADIUS 0.5f
 
 #define KNOB_START_DEGREES 135.0f
 #define KNOB_SWEEP_DEGREES 270.0f
 #define FIELD_OF_VIEW_DEGREES 22.0f
-#define FRAMING_MARGIN 1.08f
+//how far down the camera looks, which shows the tops and the slant
+#define CAMERA_PITCH_DEGREES 8.0f
+#define FRAMING_MARGIN 1.02f
 #define EXPOSURE 1.1f
 #define DIM_EXPOSURE 0.25f
-#define SUN_INTENSITY 5.0f
+#define SUN_INTENSITY 3.5f
 
-//what the camera and the shadow cover, in the models' units
-#define AMP_WIDTH 10.4f
-#define AMP_HEIGHT 4.1f
-static vec3 amp_centre = {4.8f, -0.4f, -2.0f};
-#define AMP_RADIUS 6.0f
-//how much taller than the amp the view is, to leave the selector room under it
-#define SELECTOR_ROOM 1.45f
-//and how far up in the view the amp sits, as a part of the view's height
-#define AMP_LIFT 0.04f
+//what each view frames. selector_room is how much taller than that the view
+//is, and lift how far up in it the amp sits, both to clear the flat controls
+static const struct Framing {
+  float width, height;
+  vec3 centre;
+  float selector_room, lift;
+} framings[GX_VIEWS] = {
+    [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.02f},
+    [GX_VIEW_GIG] = {10.4f, 10.3f, {4.8f, -0.4f, -5.15f}, 1.24f, 0.04f},
+};
+
+//the middle of the gig, which the shadows cover
+static vec3 gig_centre = {4.8f, -0.4f, -5.15f};
+#define AMP_RADIUS 7.5f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
 
 //of a knob's name: how far over the knob its baseline is, and the font's height
-#define LABEL_RISE 0.445f
-#define LABEL_HEIGHT 0.18f
+#define LABEL_RISE 0.475f
+#define LABEL_HEIGHT 0.19f
 
 typedef struct Knob {
   PModel model;
@@ -68,12 +78,18 @@ typedef struct Amp {
 static Amp amps[GX_AMP_COUNT];
 static atomic_int shown_amp;
 static atomic_int shown_cab = -1;
+static atomic_uint changes;
+
+unsigned gx_amp_scene_changes(void) { return atomic_load(&changes); }
 static bool loaded;
 static PShader shader;
 static PEnvironment lights;
 //what a disabled knob is lit by
 static PEnvironment dim_lights;
 static PShadowMap shadow;
+//what the camera sees, for the ambient occlusion
+static PShadowMap view_depth;
+static PModel cab_models[GX_CAB_SHAPES];
 static char label_font[1024];
 static int label_pixels;
 
@@ -83,11 +99,22 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "presence", "depth", "output",   "low",         "hg_mid",
     "high",   "post",   "resonance", "hg_presence"};
 
-void gx_window_show_amp(int amp) { atomic_store(&shown_amp, amp); }
+void gx_window_show_amp(int amp) {
+  atomic_store(&shown_amp, amp);
+  atomic_fetch_add(&changes, 1);
+}
 
-void gx_window_show_cab(int cab) { atomic_store(&shown_cab, cab); }
+void gx_window_show_cab(int cab) {
+  atomic_store(&shown_cab, cab);
+  atomic_fetch_add(&changes, 1);
+}
 
 static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
+
+static PModel *current_cab(void) {
+  int cab = gx_view() == GX_VIEW_GIG ? atomic_load(&shown_cab) : -1;
+  return cab < 0 ? NULL : &cab_models[gx_cab_shape(cab)];
+}
 
 static _Atomic float values[GX_KNOB_COUNT];
 static atomic_bool enabled[GX_KNOB_COUNT];
@@ -95,10 +122,12 @@ static atomic_bool enabled[GX_KNOB_COUNT];
 void gx_window_show_knob(enum GxKnobName knob, float position, float value) {
   atomic_store(&positions[knob], position);
   atomic_store(&values[knob], value);
+  atomic_fetch_add(&changes, 1);
 }
 
 void gx_window_enable_knob(enum GxKnobName knob, bool on) {
   atomic_store(&enabled[knob], on);
+  atomic_fetch_add(&changes, 1);
 }
 
 void gx_amp_scene_turn_knob(int knob, float position) {
@@ -221,15 +250,19 @@ static void knob_matrix(const Knob *knob, mat4 out) {
 //window looks through matrices of its own
 static void camera_matrices(float width, float window_height, mat4 view,
                             mat4 projection) {
+  const struct Framing *framing = &framings[gx_view()];
   float aspect = width / window_height;
   float half_tangent = tanf(glm_rad(FIELD_OF_VIEW_DEGREES) / 2);
-  float height =
-      fmaxf(AMP_HEIGHT * SELECTOR_ROOM, AMP_WIDTH / aspect) * FRAMING_MARGIN;
+  float height = fmaxf(framing->height * framing->selector_room,
+                       framing->width / aspect) *
+                 FRAMING_MARGIN;
   float distance = height / 2 / half_tangent;
 
-  vec3 target = {amp_centre[0], amp_centre[1],
-                 amp_centre[2] - AMP_LIFT * height};
-  vec3 eye = {target[0], target[1] - distance, target[2]};
+  vec3 target = {framing->centre[0], framing->centre[1],
+                 framing->centre[2] - framing->lift * height};
+  float pitch = glm_rad(CAMERA_PITCH_DEGREES);
+  vec3 eye = {target[0], target[1] - distance * cosf(pitch),
+              target[2] + distance * sinf(pitch)};
   glm_lookat_rh_zo(eye, target, (vec3){0, 0, 1}, view);
   glm_perspective_rh_zo(glm_rad(FIELD_OF_VIEW_DEGREES), aspect, 0.1f,
                         distance * 3, projection);
@@ -291,7 +324,7 @@ static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
 static void draw_labels(PRenderTarget *target, const Amp *amp,
                         mat4 view_projection,
                         VkCommandBuffer command, uint32_t image_index) {
-  vec3 dark_ink = {0.006f, 0.005f, 0.004f}, faded_dark = {0.22f, 0.16f, 0.06f};
+  vec3 dark_ink = {0.006f, 0.005f, 0.004f}, faded_dark = {0.09f, 0.065f, 0.025f};
   vec3 light_ink = {0.8f, 0.76f, 0.69f}, faded_light = {0.14f, 0.14f, 0.15f};
   bool light = gx_amp_has_dark_plate(atomic_load(&shown_amp));
   int turning = gx_knob_input_turning();
@@ -355,6 +388,9 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   glm_mat4_identity(matrix);
   draw_model(&amp->head, matrix, view, projection, &lights, *command,
              image_index);
+  PModel *cab = current_cab();
+  if (cab)
+    draw_model(cab, matrix, view, projection, &lights, *command, image_index);
   for (int i = 0; i < amp->knob_count; i++) {
     Knob *knob = &amp->knobs[i];
     knob_matrix(knob, matrix);
@@ -367,18 +403,45 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   draw_labels(target, amp, view_projection, *command, image_index);
 }
 
-static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
-                         uint32_t image_index) {
-  mat4 matrix;
-  pe_shadow_map_begin(&shadow, *command);
-  glm_mat4_identity(matrix);
+static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   Amp *amp = current_amp();
-  pe_shadow_map_draw(&shadow, *command, &amp->head, matrix);
+  PModel *cab = current_cab();
+  mat4 matrix;
+
+  pe_shadow_map_begin(map, command);
+  glm_mat4_identity(matrix);
+  pe_shadow_map_draw(map, command, &amp->head, matrix);
+  if (cab)
+    pe_shadow_map_draw(map, command, cab, matrix);
   for (int i = 0; i < amp->knob_count; i++) {
     knob_matrix(&amp->knobs[i], matrix);
-    pe_shadow_map_draw(&shadow, *command, &amp->knobs[i].model, matrix);
+    pe_shadow_map_draw(map, command, &amp->knobs[i].model, matrix);
   }
-  pe_shadow_map_end(*command);
+  pe_shadow_map_end(command);
+}
+
+//the camera moves with the shape of the window and with the view
+static void follow_camera(const PRenderTarget *target) {
+  static float seen_width, seen_height;
+  static int seen_view = -1;
+  float width = target->extent.width, height = target->extent.height;
+  if (width == seen_width && height == seen_height && gx_view() == seen_view)
+    return;
+  seen_width = width;
+  seen_height = height;
+  seen_view = gx_view();
+
+  mat4 view, projection, view_projection;
+  camera_matrices(width, height, view, projection);
+  glm_mat4_mul(projection, view, view_projection);
+  pe_shadow_map_look(&shadow, &view_depth, view_projection);
+}
+
+static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
+                         uint32_t image_index) {
+  follow_camera(target);
+  draw_depth(&shadow, *command);
+  draw_depth(&view_depth, *command);
 }
 
 bool gx_amp_scene_load(const char *art_directory) {
@@ -392,12 +455,17 @@ bool gx_amp_scene_load(const char *art_directory) {
   label_pixels = 0;
 
   pe_shadow_map_create(&shadow, SHADOW_SIZE);
-  pe_shadow_map_aim(&shadow, lights.block.sun_direction, amp_centre,
+  pe_shadow_map_aim(&shadow, lights.block.sun_direction, gig_centre,
                     AMP_RADIUS);
+  pe_shadow_map_create(&view_depth, DEPTH_SIZE);
+  pe_shadow_map_occlude(&shadow, &view_depth, OCCLUSION_RADIUS);
   create_shader();
 
   for (int i = 0; i < GX_AMP_COUNT; i++)
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
+      return false;
+  for (int i = 0; i < GX_CAB_SHAPES; i++)
+    if (!load_model(&cab_models[i], art_directory, gx_cab_shape_file(i)))
       return false;
   loaded = true;
 

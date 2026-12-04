@@ -37,6 +37,12 @@ static void press(const GxWindowHost *host) {
   static int last_knob = -1;
   static double last_press;
 
+  int view = gx_view_button_at(mouse.x, mouse.y);
+  if (view >= 0) {
+    gx_show_view(view);
+    return;
+  }
+
   int amp = gx_amp_selector_at(mouse.x, mouse.y);
   if (amp >= 0) {
     host->select(host->context, amp);

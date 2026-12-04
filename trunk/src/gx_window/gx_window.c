@@ -1,35 +1,87 @@
 #include "gx_window.h"
 
 #include <stdatomic.h>
+#include <time.h>
 #include <unistd.h>
 
 #include <pengine/engine.h>
+#include <pengine/input.h>
 
 #include "gx_amp_scene.h"
 #include "gx_knob_input.h"
 
 //the vertices of the models are kept in the engine's arena
-enum { ENGINE_MEMORY = 128 * 1024 * 1024, FRAME_MICROSECONDS = 16000 };
+enum {
+  ENGINE_MEMORY = 256 * 1024 * 1024,
+  //between frames while something moves, and while nothing does
+  BUSY_MICROSECONDS = 33000,
+  IDLE_MICROSECONDS = 100000,
+  //how often an idle window looks for a reason to draw sooner
+  WAKE_MICROSECONDS = 10000
+};
+
+//how long after a change the window keeps drawing at the full rate
+#define BUSY_SECONDS 1.5
 
 static atomic_bool close_requested;
 static const char *art;
 static GxWindowHost host;
+
+static double seconds_now(void) {
+  struct timespec now;
+  clock_gettime(CLOCK_MONOTONIC, &now);
+  return now.tv_sec + now.tv_nsec * 1e-9;
+}
+
+static _Atomic double busy_until;
+
+static void stay_busy(void) {
+  atomic_store(&busy_until, seconds_now() + BUSY_SECONDS);
+}
 
 static void window_init(void) {
   gx_amp_scene_load(art);
 }
 
 //INFO pengine prefers mailbox presentation, which never waits for the screen,
-//so the sleep is what keeps the loop from taking a core next to the audio
+//so the sleeps are what keep the window from taking a core and the whole GPU
+//next to the audio
 static void window_update(void) {
   if (atomic_load(&close_requested))
     pe_terminate();
 
   gx_amp_scene_update();
-  usleep(FRAME_MICROSECONDS);
+
+  static unsigned seen;
+  unsigned changes = gx_amp_scene_changes();
+  if (changes != seen) {
+    seen = changes;
+    stay_busy();
+  }
+
+  usleep(BUSY_MICROSECONDS);
+  for (int waited = BUSY_MICROSECONDS;
+       waited < IDLE_MICROSECONDS && seconds_now() > atomic_load(&busy_until) &&
+       gx_amp_scene_changes() == seen && !atomic_load(&close_requested);
+       waited += WAKE_MICROSECONDS)
+    usleep(WAKE_MICROSECONDS);
+}
+
+//pengine calls this whether or not there was anything to read
+static bool mouse_moved(void) {
+  static float x, y;
+  static bool pressed;
+  bool moved = mouse.x != x || mouse.y != y || mouse.left.pressed != pressed ||
+               mouse.wheel != 0;
+  x = mouse.x;
+  y = mouse.y;
+  pressed = mouse.left.pressed;
+  return moved;
 }
 
 static void window_input(void) {
+  if (mouse_moved())
+    stay_busy();
   gx_knob_input(&host);
 }
 

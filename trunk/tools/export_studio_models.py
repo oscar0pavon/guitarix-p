@@ -14,7 +14,7 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
 
-"""Exports the models, knob layout and lights of the pengine window.
+"""Exports the models, knob layouts and lights of the pengine window.
 
 blender -b -P tools/export_studio_models.py -- OUTPUT_DIR
 
@@ -50,7 +50,7 @@ AMPS = {
     "highgain": ("metal", HIGH_GAIN, FULL_ROW),
     "rhythm": ("rhythm", HIGH_GAIN, FULL_ROW),
 }
-KNOB_RADIUS = 27
+KNOB_RADIUS = 29
 KNOB_SCALE = KNOB_RADIUS / art.KNOB_RADIUS
 SCALE_DOTS, SCALE_RADIUS, DOT_RADIUS = 7, 1.34 * KNOB_RADIUS, KNOB_RADIUS / 13
 DARK_INK, LIGHT_INK = (0.006, 0.005, 0.004), (0.8, 0.76, 0.69)
@@ -152,6 +152,98 @@ def write_layout(path, amp):
             layout.write(f"{name} {label} {x * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
 
 
+CAB_TOP, CAB_FRONT, CAB_FRAME, CAB_FOOT = 366, 30, 40, 18
+SLANT_DEGREES = 14
+WHITE = (0.65, 0.65, 0.62)
+#shape: width, height, covering, piping, cloth, thread, corner protectors
+CABINETS = {
+    "slant": (920, 600, (0.009, 0.009, 0.010), WHITE, (0.016, 0.016, 0.017), (0.006, 0.006, 0.007), "black"),
+    "vertical": (580, 640, (0.62, 0.13, 0.003), (0.75, 0.62, 0.38), (0.52, 0.33, 0.12), (0.22, 0.12, 0.04), "black"),
+    "wide": (920, 450, (0.010, 0.010, 0.011), (0.05, 0.05, 0.055), (0.035, 0.035, 0.038), (0.010, 0.010, 0.011), "black"),
+    "small": (640, 430, (0.010, 0.010, 0.011), (0.45, 0.45, 0.47), (0.10, 0.10, 0.105), (0.020, 0.020, 0.022), "chrome"),
+}
+
+
+def cabinet_part(m, left, right, top, bottom, rails, cloth_top, cloth_bottom):
+    """The sides, rails, cloth and piping of a cabinet front between top and bottom."""
+    inner_left, inner_right = left + CAB_FRAME, right - CAB_FRAME
+    for x1, x2 in ((left, inner_left), (inner_right, right)):
+        art.box(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=10)
+    for y1, y2 in rails:
+        art.box(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+    art.box(inner_left, cloth_top, inner_right, cloth_bottom, -80, -8, m["dark"])
+    art.weave(inner_left, cloth_top, inner_right, cloth_bottom, 0, 8, m["cloth"], m["thread"], thickness=0.16)
+    for x in (inner_left, inner_right):
+        art.tube([(x, cloth_top, CAB_FRONT - 2), (x, cloth_bottom, CAB_FRONT - 2)], 3.5, m["piping"])
+
+
+def tilt_back(objects, hinge_y):
+    hinge = mathutils.Vector(art.at(0, hinge_y, CAB_FRONT))
+    turn = (mathutils.Matrix.Translation(hinge) @ mathutils.Matrix.Rotation(-math.radians(SLANT_DEGREES), 4, "X")
+            @ mathutils.Matrix.Translation(-hinge))
+    bpy.context.view_layer.update()
+    for obj in objects:
+        obj.matrix_world = turn @ obj.matrix_world
+
+
+def badge(shape, m, y):
+    if shape == "vertical":
+        art.box(390, y - 26, 610, y + 26, 2, 12, art.material("badge", WHITE, 0.35), bevel=4)
+        art.text("Guitarix", 500, y, 14, 44, m["dark"])
+    elif shape == "wide":
+        art.box(372, y - 36, 628, y + 36, 2, 9, m["chrome"], bevel=10)
+        art.box(380, y - 28, 620, y + 28, 2, 12, m["dark"], bevel=8)
+        art.text("Guitarix", 500, y, 14, 52, m["chrome"])
+    else:
+        art.text("Guitarix", 500, y, 12, 70 if shape == "slant" else 50, art.material("script", WHITE, 0.3))
+
+
+def build_cabinet(shape):
+    width, height, covering, piping, cloth, thread, corners = CABINETS[shape]
+    m = dict(covering=art.tolex_material(covering), piping=art.material("piping", piping, 0.35),
+             cloth=art.material("cloth", cloth, 0.8), thread=art.material("thread", thread, 0.7),
+             chrome=art.material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0),
+             dark=art.material("dark", (0.008, 0.008, 0.008), 0.7))
+    protector = m["chrome"] if corners == "chrome" else art.material("protector", (0.015, 0.015, 0.016), 0.35)
+    left, right = 500 - width / 2, 500 + width / 2
+    top, bottom = CAB_TOP, CAB_TOP + height
+    cloth_top, cloth_bottom = top + CAB_FRAME, bottom - CAB_FRAME
+    hinge = top + height * 0.5 if shape == "slant" else top
+
+    def piping_line(y):
+        art.tube([(left + CAB_FRAME, y, CAB_FRONT - 2), (right - CAB_FRAME, y, CAB_FRONT - 2)], 3.5, m["piping"])
+
+    def protect(y, dy):
+        for x, dx in ((left, 1), (right, -1)):
+            art.corner_protector(x, y, dx, dy, CAB_FRONT - 1, protector, m["dark"])
+
+    cabinet_part(m, left, right, hinge, bottom, [(cloth_bottom, bottom)], max(hinge, cloth_top), cloth_bottom)
+    piping_line(cloth_bottom)
+    protect(bottom, -1)
+
+    before = set(bpy.context.scene.objects)
+    if shape == "slant":
+        cabinet_part(m, left, right, top, hinge, [(top, cloth_top)], cloth_top, hinge)
+        badge(shape, m, top + height * 0.3)
+    else:
+        art.box(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        badge(shape, m, top + height * (0.5 if shape != "small" else 0.3))
+    piping_line(cloth_top)
+    protect(top, 1)
+    if shape == "slant":
+        tilt_back(set(bpy.context.scene.objects) - before, hinge)
+
+    for x in (left + 70, right - 70):
+        art.box(x - 30, bottom - 4, x + 30, bottom + CAB_FOOT, -50, 14, m["dark"], bevel=6)
+
+
+def export_cabinet(path, shape):
+    empty_scene()
+    build_cabinet(shape)
+    flatten_colors()
+    export(path)
+
+
 def write_panorama(path):
     """A dim studio with one soft lamp in front, up and to the left, as a Radiance file."""
     u = (np.arange(PANORAMA_W) + 0.5) / PANORAMA_W
@@ -161,7 +253,7 @@ def write_panorama(path):
     directions = np.stack((np.sin(around) * level, np.cos(around) * level, height), axis=-1)
     lamp = np.array(TOWARD_LAMP) / np.linalg.norm(TOWARD_LAMP)
     softbox = np.clip(directions @ lamp, 0, 1) ** 60
-    room = 0.07 + 0.2 * np.clip(height, 0, 1)
+    room = 0.14 + 0.32 * np.clip(height, 0, 1)
     light = room[..., None] * (0.95, 0.97, 1.0) + softbox[..., None] * np.array((7.0, 6.7, 6.2))
 
     mantissa, exponent = np.frexp(light.max(axis=-1))
@@ -180,6 +272,8 @@ def main():
         export_knob(os.path.join(output, f"studio3d_knob_{look}.glb"), look)
     for amp in AMPS:
         write_layout(os.path.join(output, f"studio3d_{amp}.layout"), amp)
+    for shape in CABINETS:
+        export_cabinet(os.path.join(output, f"studio3d_cab_{shape}.glb"), shape)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
 
 
