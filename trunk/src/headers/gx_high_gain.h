@@ -88,11 +88,14 @@ private:
     float applied[control_count];
     int voicing;
     int applied_voicing;
+    int channel;
+    int applied_channel;
     double rate;
     unsigned int factor;
     gx_resample::SimpleResampler resampler;
     TriodeStage stage[5];
     FeedbackStage driver;
+    TriodeStage rhythm_stage[2];
     TriodeStage recovery;
     gx_circuit::Network coupling[4];
     gx_circuit::Network tone;
@@ -105,8 +108,12 @@ private:
     void reset();
     void build_coupling();
     void build_tone_stack();
+    void build_rhythm_coupling();
+    void build_rhythm_tone_stack();
     void build_output();
     void apply_controls();
+    double lead_preamp(double in);
+    double rhythm_preamp(double in);
     double amplify(double in);
 
     static void init(unsigned int samplingFreq, PluginDef *plugin);

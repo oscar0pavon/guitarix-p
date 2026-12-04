@@ -17,8 +17,9 @@
  */
 
 /*
- * A high gain lead channel: six triode stages, a tone stack, a recovery
- * stage and a push pull power amp with resonance and presence.
+ * A high gain amp. The lead channel has six triode stages and a tone stack,
+ * the clean / crunch channel shares the first one and adds two. Both end in a
+ * recovery stage and a push pull power amp with resonance and presence.
  */
 
 #include <algorithm>
@@ -50,8 +51,18 @@ const double target_rate = 380000;
 const double power_gain = 23;
 const double power_swing = 30;
 const double output_scale = 0.5;
+const double rhythm_return = 0.25;
 
 enum Voicing { tight, thick };
+
+enum Channel { lead, clean, crunch };
+
+const value_pair channel_names[] = {
+    {"lead", N_("Lead")},
+    {"clean", N_("Clean")},
+    {"crunch", N_("Crunch")},
+    {0, 0}
+};
 
 struct VoicingParts {
     double bright_capacitor;
@@ -215,7 +226,8 @@ double PowerAmp::process(double in) {
 }
 
 HighGainAmp::HighGainAmp()
-    : PluginDef(), controls(), applied(), voicing(), applied_voicing(), rate(), factor(1) {
+    : PluginDef(), controls(), applied(), voicing(), applied_voicing(),
+      channel(), applied_channel(), rate(), factor(1) {
     version = PLUGINDEF_VERSION;
     id = "highgain";
     name = N_("High Gain Amp");
@@ -234,6 +246,8 @@ HighGainAmp::HighGainAmp()
     stage[3].build({supply_driver, 220e3, 1.82e3, 1e-6, 220e3});
     stage[4].build({supply_driver, 220e3, 2.2e3, 0, 90e3});
     driver.build({supply_driver, 100e3, 2.2e3, 0, 1e3}, 1e6, 1e6, 1e6);
+    rhythm_stage[0].build({supply_input, 220e3, 2.21e3, 330e-9, 470e3});
+    rhythm_stage[1].build({supply_input, 220e3, 2.21e3, 2.2e-6, 150e3});
     recovery.build({supply_driver, 68e3, 3.3e3, 4.7e-9, 150e3});
 }
 
@@ -324,6 +338,83 @@ void HighGainAmp::build_tone_stack() {
     tone.prepare(rate * factor);
 }
 
+void HighGainAmp::build_rhythm_coupling() {
+    const double position = audio_taper(controls[pre]);
+    enum { a, shared, muted_lead, top, shunt, wiper, grid, nodes };
+    const bool is_clean = applied_channel == clean;
+
+    gx_circuit::Network& first = coupling[0];
+    first.clear(nodes, grid);
+    first.resistor(input, a, 48e3);
+    first.capacitor(a, shared, 22e-9);
+    first.resistor(shared, ground, 1e6);
+    first.capacitor(shared, muted_lead, 470e-12);
+    first.resistor(muted_lead, ground, 500e3);
+    first.capacitor(muted_lead, ground, 1e-9);
+    if (is_clean) {
+        first.resistor(shared, top, 470e3);
+        first.capacitor(shared, top, 470e-12);
+        first.resistor(top, ground, 22e3);
+    } else {
+        first.capacitor(shared, top, 2.2e-9);
+    }
+    first.resistor(is_clean ? top : ground, shunt, 6.8e3);
+    first.capacitor(shunt, ground, 68e-9);
+    first.resistor(top, wiper, (1 - position) * 1e6);
+    first.resistor(wiper, ground, position * 1e6);
+    first.capacitor(top, wiper, 6.8e-9);
+    first.resistor(wiper, grid, 470e3);
+    first.capacitor(wiper, grid, 470e-12);
+    first.resistor(grid, ground, 470e3);
+    first.capacitor(grid, ground, miller);
+    first.prepare(rate * factor);
+
+    gx_circuit::Network& second = coupling[1];
+    second.clear(3, 2);
+    second.resistor(input, 0, 48e3);
+    second.capacitor(0, 1, 22e-9);
+    second.resistor(1, 2, 470e3);
+    second.resistor(2, ground, 220e3);
+    second.capacitor(2, ground, miller);
+    second.prepare(rate * factor);
+}
+
+void HighGainAmp::build_rhythm_tone_stack() {
+    enum { source, drive, snub, shunt, treble, slope, bass, middle, wiper_high, out, nodes };
+    const double h = controls[high];
+    const double l = audio_taper(controls[low]);
+    const double m = controls[mid];
+    const double p = audio_taper(controls[post]);
+    const int low_end = nodes;
+
+    tone.clear(nodes + 1, out);
+    tone.resistor(input, source, 48e3);
+    tone.capacitor(source, drive, 100e-9);
+    tone.capacitor(drive, snub, 3.3e-9);
+    tone.resistor(snub, ground, 22e3);
+    tone.capacitor(drive, ground, 2.2e-9);
+    tone.resistor(drive, ground, 68e3);
+    tone.capacitor(drive, shunt, 33e-9);
+    tone.resistor(shunt, ground, applied_channel == crunch ? 82e3 : 100e6);
+    if (applied_channel == crunch) {
+        tone.resistor(drive, ground, 33e3);
+    }
+
+    tone.capacitor(drive, treble, 570e-12);
+    tone.resistor(drive, slope, 33e3);
+    tone.capacitor(slope, bass, 22e-9);
+    tone.capacitor(slope, middle, 22e-9);
+    tone.resistor(treble, wiper_high, (1 - h) * 250e3);
+    tone.resistor(wiper_high, bass, h * 250e3);
+    tone.resistor(bass, low_end, l * 1e6);
+    tone.resistor(low_end, middle, (1 - m) * 10e3);
+    tone.resistor(middle, ground, m * 10e3);
+
+    tone.resistor(wiper_high, out, (1 - p) * 1e6);
+    tone.resistor(out, ground, p * 1e6);
+    tone.prepare(rate * factor);
+}
+
 void HighGainAmp::build_output() {
     inverter_input.clear(1, 0);
     inverter_input.capacitor(input, 0, 22e-9);
@@ -338,14 +429,26 @@ void HighGainAmp::build_output() {
 
 void HighGainAmp::apply_controls() {
     const int wanted = voicing == thick ? thick : tight;
-    if (wanted == applied_voicing && std::memcmp(controls, applied, sizeof(controls)) == 0) {
+    const int wanted_channel = std::min(std::max(channel, int(lead)), int(crunch));
+    const bool rewired = wanted_channel != applied_channel;
+    if (!rewired && wanted == applied_voicing &&
+        std::memcmp(controls, applied, sizeof(controls)) == 0) {
         return;
     }
+    applied_channel = wanted_channel;
     applied_voicing = wanted;
     std::memcpy(applied, controls, sizeof(controls));
-    build_coupling();
-    build_tone_stack();
+    if (applied_channel == lead) {
+        build_coupling();
+        build_tone_stack();
+    } else {
+        build_rhythm_coupling();
+        build_rhythm_tone_stack();
+    }
     power.set_controls(controls[resonance], controls[presence], rate * factor);
+    if (rewired) {
+        reset();
+    }
 }
 
 void HighGainAmp::set_rate(unsigned int sample_rate) {
@@ -354,6 +457,9 @@ void HighGainAmp::set_rate(unsigned int sample_rate) {
                                     std::max(2.0, std::ceil(target_rate / sample_rate)));
     resampler.setup(sample_rate, factor);
     for (TriodeStage& s : stage) {
+        s.prepare(rate * factor);
+    }
+    for (TriodeStage& s : rhythm_stage) {
         s.prepare(rate * factor);
     }
     recovery.prepare(rate * factor);
@@ -367,6 +473,9 @@ void HighGainAmp::reset() {
     for (TriodeStage& s : stage) {
         s.reset();
     }
+    for (TriodeStage& s : rhythm_stage) {
+        s.reset();
+    }
     recovery.reset();
     for (gx_circuit::Network& network : coupling) {
         network.reset();
@@ -377,13 +486,27 @@ void HighGainAmp::reset() {
     transformer.reset();
 }
 
-double HighGainAmp::amplify(double in) {
-    double signal = stage[0].process(in);
+double HighGainAmp::lead_preamp(double signal) {
     for (int i = 1; i < 5; ++i) {
         signal = stage[i].process(coupling[i - 1].process(signal));
     }
-    signal = driver.process(signal);
-    signal = tone.process(signal);
+    return driver.process(signal);
+}
+
+double HighGainAmp::rhythm_preamp(double signal) {
+    for (int i = 0; i < 2; ++i) {
+        signal = rhythm_stage[i].process(coupling[i].process(signal));
+    }
+    return signal;
+}
+
+double HighGainAmp::amplify(double in) {
+    double signal = stage[0].process(in);
+    if (applied_channel == lead) {
+        signal = tone.process(lead_preamp(signal));
+    } else {
+        signal = rhythm_return * tone.process(rhythm_preamp(signal));
+    }
     signal = recovery.process(signal);
     signal = power.process(inverter_input.process(signal));
     return output_scale * transformer.process(signal);
@@ -432,6 +555,8 @@ int HighGainAmp::regparam(const ParamReg& reg) {
     }
     reg.registerIntVar("highgain.voicing", N_("Voicing"), "S", N_("Voicing"),
                        &self.voicing, tight, tight, thick, voicing_names);
+    reg.registerIntVar("highgain.channel", N_("Channel"), "S", N_("Channel"),
+                       &self.channel, lead, lead, crunch, channel_names);
     return 0;
 }
 
@@ -443,6 +568,7 @@ int HighGainAmp::load_ui(const UiBuilder& builder, int form) {
     builder.create_master_slider("highgain.pre", N_("Pre"));
     builder.closeBox();
     builder.openHorizontalBox("");
+    builder.create_selector("highgain.channel", N_("Channel"));
     builder.create_selector("highgain.voicing", N_("Voicing"));
     builder.create_small_rackknob("highgain.pre", N_("Pre"));
     builder.create_small_rackknob("highgain.low", N_("Low"));
