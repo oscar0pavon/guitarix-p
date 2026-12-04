@@ -17,6 +17,7 @@
  */
 
 #include <guitarix.h>
+#include <sndfile.hh>
 
 #include "gx_amp_design.h"
 
@@ -102,6 +103,10 @@ void switch_off_effects(gx_engine::GxMachineBase& machine) {
     }
 }
 
+gx_engine::JConvParameter& convolver(gx_engine::GxMachineBase& machine) {
+    return dynamic_cast<gx_engine::JConvParameter&>(machine.get_parameter("jconv_mono.convolver"));
+}
+
 void select(gx_engine::GxMachineBase& machine, const char *id, const std::string& value) {
     const value_pair *names = machine.get_parameter(id).getValueNames();
     for (int i = 0; names[i].value_id; ++i) {
@@ -118,6 +123,18 @@ void select(gx_engine::GxMachineBase& machine, const char *id, const std::string
 const char *const amp_design_id = "ui.studio_amp";
 const char *const cabinet_color_id = "ui.studio_cabinet_color";
 const char *const studio_gain_id = "ui.studio_gain";
+const char *const nam_color_id = "ui.studio_nam_color";
+const char *const impulse_id = "ui.studio_impulse";
+const float impulse_trim = 0;
+
+const std::vector<CabinetColor> nam_colors = {
+    {"Black",  "nam_black"},
+    {"White",  "nam_white"},
+    {"Red",    "nam_red"},
+    {"Blue",   "nam_blue"},
+    {"Green",  "nam_green"},
+    {"Orange", "nam_orange"},
+};
 const char *const studio_output_id = "ui.studio_output";
 
 const std::vector<CabinetColor> cabinet_colors = {
@@ -144,14 +161,78 @@ const std::vector<AmpDesign> amp_designs = {
      {6, 20}, {0.6, 1.0}, 0.7, 100, 0.35, 0.55, 0.70, 3.0,
      {true, 0.2}, {true, 0.85},
      -58.9, true, true, light_ink, {1.0, 0.12, 0.06}},
+    {"nam", "NAM Capture", "noamp", "JCM-800", "4x12",
+     {-12, 12}, {0.0, 0.0}, 0.5, 0, 0.50, 0.50, 0.50, 1.0,
+     {false, 0.35}, {false, 0.5},
+     0.0, false, true, light_ink, {0.9, 0.9, 0.95}, true},
 };
 
-std::string head_artwork(const AmpDesign& design) {
-    return std::string("studio_head_") + design.key + ".png";
+std::string head_artwork(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
+    const std::string key = design.capture ?
+        nam_colors.at(machine.get_parameter_value<int>(nam_color_id)).key : design.key;
+    return "studio_head_" + key + ".png";
+}
+
+void load_capture(gx_engine::GxMachineBase& machine, const std::string& path) {
+    machine.set_parameter_value("nam.loadpath", std::string());
+    machine.set_parameter_value("nam.loadpath", Glib::path_get_dirname(path));
+    const std::string name = Glib::path_get_basename(path);
+    const std::vector<Glib::ustring>& files = machine.get_file_list("nam.flist");
+    for (size_t i = 1; i < files.size(); ++i) {
+        if (files[i] == name) {
+            machine.set_parameter_value("nam.flist", 0.0f);
+            machine.set_parameter_value("nam.flist", static_cast<float>(i));
+            return;
+        }
+    }
+    gx_print_warning("studio", "cannot load " + path);
+}
+
+const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& machine) {
+    return convolver(machine).get_value();
+}
+
+void use_impulse(gx_engine::GxMachineBase& machine, bool on) {
+    machine.set_parameter_value(impulse_id, on);
+    if (on) {
+        select(machine, "jconv_mono.pp", "post");
+        machine.set_parameter_value("jconv_mono.wet_dry", 100.0f);
+        machine.set_parameter_value("jconv_mono.gain", 0.0f);
+        machine.set_parameter_value("cab.on_off", false);
+    }
+    machine.set_parameter_value("jconv_mono.on_off", on);
+    match_level(machine);
+}
+
+void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path) {
+    const SndfileHandle file(path);
+    if (!file || file.frames() < 2) {
+        gx_print_warning("studio", "cannot read " + path);
+        return;
+    }
+    const int length = file.frames();
+    gain_points ends[] = {{0, 0}, {length - 1, 0}};
+    gx_engine::GxJConvSettings settings = impulse_settings(machine);
+    settings.setFullIRPath(path);
+    settings.setOffset(0);
+    settings.setDelay(0);
+    settings.setLength(length);
+    settings.setGain(1);
+    settings.setGainCor(true);
+    settings.setGainline(Gainline(ends, 2));
+    convolver(machine).set(settings);
+    use_impulse(machine, true);
+}
+
+std::string capture_name(gx_engine::GxMachineBase& machine) {
+    const std::string path = machine.get_parameter_value<std::string>("nam.loadfile");
+    return path.empty() || path == "None" ? "" : Glib::path_get_basename(path);
 }
 
 std::string front_artwork(gx_engine::GxMachineBase& machine) {
-    const CabinetColor& color = cabinet_colors.at(machine.get_parameter_value<int>(cabinet_color_id));
+    const CabinetColor& color = current_design(machine).capture ?
+        nam_colors.at(machine.get_parameter_value<int>(nam_color_id)) :
+        cabinet_colors.at(machine.get_parameter_value<int>(cabinet_color_id));
     return std::string("studio_front_") + color.key + ".png";
 }
 
@@ -161,13 +242,22 @@ std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
 
 void match_level(gx_engine::GxMachineBase& machine) {
     machine.set_parameter_value("cabinettrim.level",
-                                current_cabinet(machine).trim + current_design(machine).level +
+                                (machine.get_parameter_value<bool>("cab.on_off") ?
+                                 current_cabinet(machine).trim : 0) +
+                                (current_design(machine).capture &&
+                                 machine.get_parameter_value<bool>("jconv_mono.on_off") ?
+                                 impulse_trim : 0) +
+                                current_design(machine).level +
                                 machine.get_parameter_value<float>(studio_output_id));
 }
 
 void apply_gain(gx_engine::GxMachineBase& machine) {
     const AmpDesign& design = current_design(machine);
     const float position = machine.get_parameter_value<float>(studio_gain_id);
+    if (design.capture) {
+        machine.set_parameter_value("nam.input", design.preamp.at(position));
+        return;
+    }
     machine.set_parameter_value("amp2.stage1.Pregain", design.preamp.at(position));
     machine.set_parameter_value("gxdistortion.drive", design.drive.at(position));
 }
@@ -207,13 +297,23 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
-    machine.set_parameter_value("amp.tonestack.on_off", true);
-    machine.set_parameter_value("con.on_off", true);
+    machine.set_parameter_value("amp.tonestack.on_off", !design.capture);
+    machine.set_parameter_value("con.on_off", !design.capture);
+    if (design.capture) {
+        select(machine, "nam.pp", "pre");
+        machine.set_parameter_value("nam.position", 20);
+        machine.set_parameter_value("nam.output", 0.0f);
+        machine.set_parameter_value("nam.on_off", true);
+    } else {
+        machine.set_parameter_value(cabinet_color_id, index);
+    }
     machine.set_parameter_value("cab.on_off", true);
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);
-    machine.set_parameter_value(cabinet_color_id, index);
     machine.set_parameter_value(amp_design_id, index);
     apply_gain(machine);
+    if (design.capture) {
+        use_impulse(machine, machine.get_parameter_value<bool>(impulse_id));
+    }
     match_level(machine);
 }
 

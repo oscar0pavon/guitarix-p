@@ -39,7 +39,9 @@ const char *const style = R"(
     background: #242427; color: #e8e4da; border: 1px solid #3a3a3e;
     border-radius: 6px; box-shadow: none; text-shadow: none; padding: 6px 12px;
 }
-#studio button label, #studio button box, #studio button cellview { background: transparent; }
+#studio button label, #studio button box, #studio button cellview,
+#studio checkbutton label { background: transparent; }
+#studio checkbutton { background: transparent; }
 #studio button:hover { background: #303034; }
 #studio button:checked { background: #8a2420; }
 #studio button.amp { padding: 4px; border: 2px solid #242427; }
@@ -65,6 +67,10 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       amp_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_label("Tubes"),
+      capture_button("Load .nam file"),
+      cabinet_check("Cabinet on"),
+      impulse_button("Load cabinet .wav"),
+      impulse_check("No impulse loaded"),
       cabinet_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       cabinet_label("Cabinet"),
       color_label("Color"),
@@ -113,6 +119,9 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
     fill_presets();
     show_engine_state(machine.get_state());
     layout.show_all();
+    show_capture_controls();
+    machine.signal_parameter_value<int>(amp_design_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &StudioWindow::show_capture_controls)));
 }
 
 void StudioWindow::load_style() {
@@ -152,7 +161,7 @@ void StudioWindow::build_amp_bar() {
     amp_bar.set_halign(Gtk::ALIGN_CENTER);
     for (const AmpDesign& design : amp_designs) {
         auto artwork = Gdk::Pixbuf::create_from_file(
-            machine.get_options().get_builder_filepath(head_artwork(design)));
+            machine.get_options().get_builder_filepath(head_artwork(machine, design)));
         auto head = Gdk::Pixbuf::create_subpixbuf(artwork, 80, 0, 1840, 722);
         auto image = Gtk::manage(new Gtk::Image(
             head->scale_simple(150, 59, Gdk::INTERP_BILINEAR)));
@@ -200,6 +209,10 @@ void StudioWindow::build_model_bar() {
     model_bar.pack_start(model_label, Gtk::PACK_SHRINK);
     model_bar.pack_start(model_box, Gtk::PACK_SHRINK);
     model_bar.pack_start(replacement_label, Gtk::PACK_SHRINK, 12);
+    model_bar.pack_start(capture_button, Gtk::PACK_SHRINK);
+    model_bar.pack_start(capture_label, Gtk::PACK_SHRINK);
+    capture_button.signal_clicked().connect(
+        sigc::mem_fun(*this, &StudioWindow::choose_capture));
     show_replacements();
     Glib::signal_timeout().connect(
         sigc::mem_fun(*this, &StudioWindow::show_replacements), 500);
@@ -220,6 +233,32 @@ void StudioWindow::build_cabinet_bar() {
     cabinet_bar.pack_start(cabinet_box, Gtk::PACK_SHRINK);
     cabinet_bar.pack_start(color_label, Gtk::PACK_SHRINK, 8);
     cabinet_bar.pack_start(color_box, Gtk::PACK_SHRINK);
+    for (const CabinetColor& color : nam_colors) {
+        nam_color_box.append(color.name);
+    }
+    cabinet_bar.pack_start(nam_color_box, Gtk::PACK_SHRINK);
+    cabinet_bar.pack_start(cabinet_check, Gtk::PACK_SHRINK, 8);
+    bind_choice(nam_color_box, nam_color_id);
+    cabinet_check.set_active(machine.get_parameter_value<bool>("cab.on_off"));
+    cabinet_check.signal_toggled().connect([this]() {
+        if (cabinet_check.get_active() && impulse_check.get_active()) {
+            use_impulse(machine, false);
+        }
+        machine.set_parameter_value("cab.on_off", cabinet_check.get_active());
+    });
+    machine.signal_parameter_value<bool>("cab.on_off").connect(
+        [this](bool on) { cabinet_check.set_active(on); });
+    cabinet_bar.pack_start(impulse_button, Gtk::PACK_SHRINK);
+    cabinet_bar.pack_start(impulse_check, Gtk::PACK_SHRINK);
+    impulse_button.signal_clicked().connect(sigc::mem_fun(*this, &StudioWindow::choose_impulse));
+    impulse_check.set_active(machine.get_parameter_value<bool>("jconv_mono.on_off"));
+    impulse_check.signal_toggled().connect([this]() {
+        if (impulse_check.get_active() != machine.get_parameter_value<bool>("jconv_mono.on_off")) {
+            use_impulse(machine, impulse_check.get_active());
+        }
+    });
+    machine.signal_parameter_value<bool>("jconv_mono.on_off").connect(
+        [this](bool on) { impulse_check.set_active(on); });
     bind_choice(cabinet_box, "cab.select");
     bind_choice(color_box, cabinet_color_id);
 }
@@ -235,9 +274,66 @@ void StudioWindow::bind_choice(Gtk::ComboBoxText& box, const char *id) {
 }
 
 bool StudioWindow::show_replacements() {
-    const std::string names = active_replacements(machine);
+    const bool capture = current_design(machine).capture;
+    const std::string names = capture ? "" : active_replacements(machine);
+    impulse_check.set_label(has_impulse() ?
+        impulse_settings(machine).getIRFile().substr(0, 28) : "No impulse loaded");
+    impulse_check.set_sensitive(has_impulse());
     replacement_label.set_text(names.empty() ? "" : "Also in the chain: " + names);
+    const std::string file = capture_name(machine);
+    capture_label.set_text(file.empty() ? "No capture loaded" : file);
     return true;
+}
+
+std::string StudioWindow::choose_file(const std::string& title, const std::string& pattern,
+                                      const std::string& folder) {
+    Gtk::FileChooserDialog dialog(*this, title, Gtk::FILE_CHOOSER_ACTION_OPEN);
+    dialog.add_button("Cancel", Gtk::RESPONSE_CANCEL);
+    dialog.add_button("Load", Gtk::RESPONSE_ACCEPT);
+    auto filter = Gtk::FileFilter::create();
+    filter->set_name(pattern);
+    filter->add_pattern(pattern);
+    dialog.add_filter(filter);
+    if (!folder.empty()) {
+        dialog.set_current_folder(folder);
+    }
+    return dialog.run() == Gtk::RESPONSE_ACCEPT ? dialog.get_filename() : "";
+}
+
+void StudioWindow::choose_capture() {
+    const std::string path = choose_file("Load a NAM capture", "*.nam",
+                                         machine.get_parameter_value<std::string>("nam.loadpath"));
+    if (!path.empty()) {
+        load_capture(machine, path);
+    }
+}
+
+bool StudioWindow::has_impulse() {
+    const std::string file = impulse_settings(machine).getIRFile();
+    return !file.empty() && file != "greathall.wav";
+}
+
+void StudioWindow::choose_impulse() {
+    const std::string folder = has_impulse() ? impulse_settings(machine).getIRDir() :
+        machine.get_parameter_value<std::string>("nam.loadpath");
+    const std::string path = choose_file("Load a cabinet impulse", "*.wav", folder);
+    if (!path.empty()) {
+        load_impulse(machine, path);
+    }
+}
+
+void StudioWindow::show_capture_controls() {
+    const bool capture = current_design(machine).capture;
+    model_label.set_visible(!capture);
+    model_box.set_visible(!capture);
+    color_box.set_visible(!capture);
+    capture_button.set_visible(capture);
+    capture_label.set_visible(capture);
+    nam_color_box.set_visible(capture);
+    cabinet_check.set_visible(capture);
+    impulse_button.set_visible(capture);
+    impulse_check.set_visible(capture);
+    show_replacements();
 }
 
 void StudioWindow::fill_presets() {

@@ -79,6 +79,7 @@ private:
     void follow_output();
     bool is_bright() const;
     void draw_bright_switch(const Cairo::RefPtr<Cairo::Context>& cr) const;
+    std::vector<const char*> power_switches() const;
     bool is_powered() const;
     void toggle_power();
     void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) override;

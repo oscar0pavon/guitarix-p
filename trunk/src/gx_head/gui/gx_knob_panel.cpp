@@ -34,23 +34,23 @@ const double lamp_radius = 20;
 const double bright_x = 220;
 const float bright_treble = 5;
 const char *const bright_id = "cab.treble";
-const char *const power_switches[] = {"amp.tonestack.on_off", "con.on_off"};
 const Color silkscreen = {0.91, 0.89, 0.85};
 
 struct HeadControl {
     KnobSpec spec;
     bool on_simple_head;
+    bool on_capture_head;
 };
 
 const HeadControl head_controls[] = {
-    {{"GAIN",     "ui.studio_gain",       nullptr,                0.5}, true},
-    {{"BASS",     "amp.tonestack.Bass",   "amp.tonestack.on_off", 0.5}, true},
-    {{"MID",      "amp.tonestack.Middle", "amp.tonestack.on_off", 0.5}, true},
-    {{"TREBLE",   "amp.tonestack.Treble", "amp.tonestack.on_off", 0.5}, true},
-    {{"MASTER",   "amp2.stage2.gain1",    nullptr,                -6.0}, false},
-    {{"PRESENCE", "con.Level",            "con.on_off",           1.0}, false},
-    {{"DEPTH",    "cab.bass",             nullptr,                0.0}, false},
-    {{"OUTPUT",   "ui.studio_output",     nullptr,                0.0}, true},
+    {{"GAIN",     "ui.studio_gain",       nullptr,                0.5}, true, true},
+    {{"BASS",     "amp.tonestack.Bass",   "amp.tonestack.on_off", 0.5}, true, true},
+    {{"MID",      "amp.tonestack.Middle", "amp.tonestack.on_off", 0.5}, true, true},
+    {{"TREBLE",   "amp.tonestack.Treble", "amp.tonestack.on_off", 0.5}, true, true},
+    {{"MASTER",   "amp2.stage2.gain1",    nullptr,                -6.0}, false, false},
+    {{"PRESENCE", "con.Level",            "con.on_off",           1.0}, false, true},
+    {{"DEPTH",    "cab.bass",             nullptr,                0.0}, false, true},
+    {{"OUTPUT",   "ui.studio_output",     nullptr,                0.0}, true, true},
 };
 
 std::string knob_art(const AmpDesign& design) {
@@ -188,6 +188,12 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
         sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_gain)));
     machine.signal_parameter_value<float>(studio_output_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
+    machine.signal_parameter_value<int>(nam_color_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::show_design)));
+    machine.signal_parameter_value<int>(nam_color_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));
+    machine.signal_parameter_value<bool>("cab.on_off").connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::follow_output)));
     machine.signal_parameter_value<float>(bright_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
     for (const char *id : {"cab.select", cabinet_color_id}) {
@@ -195,7 +201,7 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
             sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));
     }
     show_cabinet();
-    for (const char *id : power_switches) {
+    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "nam.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
     }
@@ -203,21 +209,22 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
 
 void AmpStack::show_design() {
     const AmpDesign& design = current_design(machine);
-    head = load_art(machine, head_artwork(design));
+    head = load_art(machine, head_artwork(machine, design));
     set_look(knob_art(design), design.ink);
 
     double x = design.full_controls ? 192 : 325;
     const double spacing = design.full_controls ? 89 : 115;
     for (size_t i = 0; i < head_knobs.size(); ++i) {
-        const bool visible = design.full_controls || head_controls[i].on_simple_head;
+        const bool visible = design.capture ? head_controls[i].on_capture_head :
+            design.full_controls || head_controls[i].on_simple_head;
         head_knobs[i]->set_visible(visible);
         if (visible) {
             head_knobs[i]->place(x, control_y, knob_radius);
             x += spacing;
         }
     }
-    match_level(machine);
-    refresh();
+    show_cabinet();
+    show_gain_availability();
 }
 
 void AmpStack::follow_gain() {
@@ -241,17 +248,26 @@ void AmpStack::show_cabinet() {
 
 void AmpStack::show_gain_availability() {
     const int no_amp = machine.get_parameter("tube.select").getUpperAsFloat();
-    head_knobs.front()->set_available(machine.get_parameter_value<int>("tube.select") != no_amp);
+    head_knobs.front()->set_available(
+        current_design(machine).capture || machine.get_parameter_value<int>("tube.select") != no_amp);
+}
+
+std::vector<const char*> AmpStack::power_switches() const {
+    if (current_design(machine).capture) {
+        return {"nam.on_off"};
+    }
+    return {"amp.tonestack.on_off", "con.on_off"};
 }
 
 bool AmpStack::is_powered() const {
-    return std::all_of(std::begin(power_switches), std::end(power_switches),
+    const std::vector<const char*> switches = power_switches();
+    return std::all_of(switches.begin(), switches.end(),
                        [this](const char *id) { return machine.get_parameter_value<bool>(id); });
 }
 
 void AmpStack::toggle_power() {
     const bool on = !is_powered();
-    for (const char *id : power_switches) {
+    for (const char *id : power_switches()) {
         machine.set_parameter_value(id, on);
     }
 }

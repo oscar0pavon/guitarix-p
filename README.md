@@ -43,6 +43,7 @@ This fork opens a new window styled like a real amp stack, on the same audio eng
 - Each amp has its own knob style and set of controls. Crystal Clean has a Bright switch.
 - Pedal board with Overdrive and Distortion left of the amp. Each amp switches on its usual pedals, which provide most of the distortion.
 - Guitarix's tube models give little distortion at moderate settings, so Classic Rock and Modern Metal rely on the pedals. With them switched off these amps sound almost clean.
+- NAM Capture amp that loads your own `.nam` file, with six colors and a switch to turn the cabinet off. It can also load a cabinet impulse (`.wav`) in place of the guitarix cabinet. No captures or impulses are included.
 - Cabinet selector with the matching speaker layout, and a separate cabinet color.
 - Top bar with Input, Gate, preset selector, Mute and Output, with input and output level meters.
 - Choosing an amp switches off NAM, RTNeural and the mono convolver. The window shows them if a preset turns them on again.

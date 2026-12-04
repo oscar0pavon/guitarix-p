@@ -39,7 +39,11 @@
 - [ ] Proportions: larger head and knobs, smaller cabinet
 - [ ] Final name and logo
 
-## NAM (on hold)
-- [ ] Load a model from the amp head
-- [ ] Tone controls that are flat at noon, so a capture is not colored twice
+## NAM
+- [ ] Test loading a cabinet impulse (`.wav`), it builds but has not been run
+- [ ] Match the level of cabinet impulses
+- [ ] Match the level of other captures, only one was measured
+- [ ] Tone knobs start switched off; find a tone control that is flat at noon
+- [ ] Previous and next capture buttons
 - [ ] Capture sets for a real gain knob
+- [ ] Never add captures to the repository without a license that allows it

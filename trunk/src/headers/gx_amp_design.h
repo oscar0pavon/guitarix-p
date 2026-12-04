@@ -23,6 +23,8 @@
 
 #include "gx_knob.h"
 
+namespace gx_engine { class GxJConvSettings; }
+
 namespace gx_studio {
 
 struct Range {
@@ -58,6 +60,7 @@ struct AmpDesign {
     bool full_controls;
     Color ink;
     Color lamp;
+    bool capture;
 };
 
 struct CabinetColor {
@@ -68,11 +71,19 @@ struct CabinetColor {
 extern const char *const amp_design_id;
 extern const char *const cabinet_color_id;
 extern const char *const studio_gain_id;
+extern const char *const nam_color_id;
+extern const char *const impulse_id;
+extern const std::vector<CabinetColor> nam_colors;
 extern const char *const studio_output_id;
 extern const std::vector<CabinetColor> cabinet_colors;
 extern const std::vector<AmpDesign> amp_designs;
 
-std::string head_artwork(const AmpDesign& design);
+std::string head_artwork(gx_engine::GxMachineBase& machine, const AmpDesign& design);
+void load_capture(gx_engine::GxMachineBase& machine, const std::string& path);
+std::string capture_name(gx_engine::GxMachineBase& machine);
+void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path);
+void use_impulse(gx_engine::GxMachineBase& machine, bool on);
+const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& machine);
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
 void match_level(gx_engine::GxMachineBase& machine);

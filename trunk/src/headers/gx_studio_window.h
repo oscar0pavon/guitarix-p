@@ -58,6 +58,12 @@ private:
     Gtk::Label model_label;
     Gtk::ComboBoxText model_box;
     Gtk::Label replacement_label;
+    Gtk::Button capture_button;
+    Gtk::Label capture_label;
+    Gtk::ComboBoxText nam_color_box;
+    Gtk::CheckButton cabinet_check;
+    Gtk::Button impulse_button;
+    Gtk::CheckButton impulse_check;
     Gtk::Box cabinet_bar;
     Gtk::Label cabinet_label;
     Gtk::ComboBoxText cabinet_box;
@@ -80,6 +86,12 @@ private:
     void build_model_bar();
     void bind_choice(Gtk::ComboBoxText& box, const char *id);
     void build_cabinet_bar();
+    void choose_capture();
+    bool has_impulse();
+    void choose_impulse();
+    std::string choose_file(const std::string& title, const std::string& pattern,
+                            const std::string& folder);
+    void show_capture_controls();
     bool show_replacements();
     void fill_presets();
     void show_current_preset();

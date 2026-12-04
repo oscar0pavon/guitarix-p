@@ -283,6 +283,21 @@ STYLES = {
 }
 
 
+NAM_COLORS = {
+    "black": (0.008, 0.008, 0.009),
+    "white": (0.65, 0.64, 0.60),
+    "red": (0.22, 0.008, 0.008),
+    "blue": (0.008, 0.045, 0.22),
+    "green": (0.008, 0.12, 0.045),
+    "orange": (0.65, 0.16, 0.004),
+}
+NAM_STYLES = {
+    f"nam_{key}": dict(name="NAM CAPTURE", covering=color, piping=(0.6, 0.6, 0.62), plate=(0.025, 0.025, 0.028),
+                       cloth=(0.07, 0.07, 0.075), thread=(0.015, 0.015, 0.016), jewel=(0.12, 0.12, 0.13))
+    for key, color in NAM_COLORS.items()
+}
+
+
 def materials(style):
     return dict(
         covering=tweed_material() if style["covering"] is None else tolex_material(style["covering"]),
@@ -370,6 +385,7 @@ KNOBS = {
     "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
     "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
     "metal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
+    "nam": dict(skirt=(0.008, 0.008, 0.009), body=(0.62, 0.63, 0.66), metal=1.0, ridges=30),
 }
 
 
@@ -485,9 +501,9 @@ def main():
     output = os.path.abspath(arguments[0])
     wanted = arguments[1:] or ["knob", "head", "front", "speakers", "pedal"]
     if "knob" in wanted:
-        for key in STYLES:
+        for key in [*STYLES, "nam"]:
             render_knob_strip(os.path.join(output, f"studio_knob_{key}.png"), key)
-    for part, build, variants in (("head", build_head, STYLES), ("front", build_front, STYLES),
+    for part, build, variants in (("head", build_head, {**STYLES, **NAM_STYLES}), ("front", build_front, {**STYLES, **NAM_STYLES}),
                                   ("speakers", build_speakers, {key: key for key in SPEAKERS})):
         if part in wanted:
             for key, variant in variants.items():
