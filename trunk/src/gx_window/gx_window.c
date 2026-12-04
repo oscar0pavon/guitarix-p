@@ -25,6 +25,7 @@ static void window_update(void) {
   if (atomic_load(&close_requested))
     pe_terminate();
 
+  gx_amp_scene_update();
   usleep(FRAME_MICROSECONDS);
 }
 

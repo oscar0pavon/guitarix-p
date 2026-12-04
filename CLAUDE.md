@@ -21,6 +21,7 @@ The new main window, drawn with pengine, pway and pfonts, in the same program. I
 - C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
 - `gx_amp_scene.c` draws the amp. It looks through right handed matrices of its own, because the models are Z up and face -Y.
 - `tools/export_studio_models.py` writes the `studio3d_*` files in `src/gx_head/builder` (head, knob, knob positions, light panorama) from the shapes in `render_studio_art.py`. Materials are flat: nothing is baked yet. Run `blender -b -P tools/export_studio_models.py -- src/gx_head/builder`.
+- Knob names are drawn with pfonts (`pengine/text.h`) over the models; the font is loaded again when the window size changes them. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the GTK main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
 - A working knob needs a `GxKnobName`, its name in `knob_names` (as in the layout file) and a parameter in `bindings`. Gain is `ui.studio_gain` followed by `apply_gain`; Master is `amp2.stage2.gain1`.

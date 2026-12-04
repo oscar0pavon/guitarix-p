@@ -1,5 +1,6 @@
 #include "gx_amp_scene.h"
 
+#include <ctype.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +18,7 @@
 #include <pengine/renderer/shaders.h>
 #include <pengine/renderer/shadow.h>
 #include <pengine/renderer/uniform_buffer.h>
+#include <pengine/text.h>
 
 #include "gx_window.h"
 
@@ -38,8 +40,13 @@ static vec3 amp_centre = {4.8f, -0.4f, -2.0f};
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
 
+//of a knob's name: how far over the knob its baseline is, and the font's height
+#define LABEL_RISE 0.445f
+#define LABEL_HEIGHT 0.18f
+
 typedef struct Knob {
   PModel model;
+  char label[32];
   vec3 position;
   float scale;
   //which knob of the host this is, or -1 for one that does nothing yet
@@ -52,6 +59,8 @@ static int knob_count;
 static PShader shader;
 static PEnvironment lights;
 static PShadowMap shadow;
+static char label_font[1024];
+static int label_pixels;
 
 static _Atomic float positions[GX_KNOB_COUNT];
 static const char *const knob_names[GX_KNOB_COUNT] = {"gain", "master"};
@@ -126,6 +135,8 @@ static bool load_knobs(const char *directory) {
     pe_vk_model_instance(&knob->model, &source);
     glm_vec3_copy(position, knob->position);
     knob->scale = scale;
+    for (size_t i = 0; i <= strlen(name); i++)
+      knob->label[i] = toupper((unsigned char)name[i]);
     knob->name = -1;
     for (int i = 0; i < GX_KNOB_COUNT; i++)
       if (strcmp(name, knob_names[i]) == 0)
@@ -210,6 +221,47 @@ static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
   pe_vk_draw_model(&draw);
 }
 
+static void draw_labels(PRenderTarget *target, mat4 view_projection,
+                        VkCommandBuffer command, uint32_t image_index) {
+  vec3 ink = {0.006f, 0.005f, 0.004f};
+  pe_text_begin(command, target, image_index);
+  for (int i = 0; i < knob_count; i++) {
+    vec3 anchor;
+    glm_vec3_add(knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
+    vec2 point;
+    window_point(view_projection, anchor, point);
+    pe_text_draw(knobs[i].label, ink,
+                 point[0] - pe_text_width(knobs[i].label) / 2, point[1]);
+  }
+  pe_text_end();
+}
+
+//a glyph is rasterized at the size it is drawn at, so a window of another size
+//needs the font loaded again
+void gx_amp_scene_update(void) {
+  if (knob_count == 0)
+    return;
+
+  mat4 view, projection, view_projection;
+  camera_matrices(pe_window_width, pe_window_height, view, projection);
+  glm_mat4_mul(projection, view, view_projection);
+
+  vec3 top;
+  glm_vec3_add(knobs[0].position, (vec3){0, 0, LABEL_HEIGHT}, top);
+  vec2 low, high;
+  window_point(view_projection, knobs[0].position, low);
+  window_point(view_projection, top, high);
+
+  int pixels = (int)lroundf(low[1] - high[1]);
+  if (pixels < 1 || pixels == label_pixels)
+    return;
+
+  pe_text_shutdown();
+  if (!pe_text_init(label_font, pixels))
+    fprintf(stderr, "pengine window: no knob names without %s\n", label_font);
+  label_pixels = pixels;
+}
+
 static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
                      uint32_t image_index) {
   mat4 view, projection, matrix;
@@ -223,6 +275,10 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
     draw_model(&knobs[i].model, matrix, view, projection, *command,
                image_index);
   }
+
+  mat4 view_projection;
+  glm_mat4_mul(projection, view, view_projection);
+  draw_labels(target, view_projection, *command, image_index);
 }
 
 static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
@@ -242,6 +298,10 @@ bool gx_amp_scene_load(const char *art_directory) {
   const char *path = art_path(art_directory, "studio3d_lights.hdr");
   if (!path || !pe_environment_load(&lights, path, EXPOSURE, SUN_INTENSITY))
     return false;
+
+  snprintf(label_font, sizeof(label_font), "%s/studio3d_label.ttf",
+           art_directory);
+  label_pixels = 0;
 
   pe_shadow_map_create(&shadow, SHADOW_SIZE);
   pe_shadow_map_aim(&shadow, lights.block.sun_direction, amp_centre,

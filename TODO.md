@@ -15,7 +15,8 @@ In this order:
 - [ ] Play it with a real guitar
 - [ ] The other knobs (Bass, Mid, Treble, Presence, Depth)
 - [ ] The head and knob bindings follow the selected amp (it always shows Classic Rock)
-- [ ] Knob labels
+- [x] Knob labels and scale dots
+- [ ] Show the value while turning a knob
 - [ ] Bake textures and ambient occlusion, compare with the studio window render
 - [ ] Classic Rock cabinet
 - [ ] Interface to read and set parameters and read the meters

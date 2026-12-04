@@ -34,7 +34,11 @@ import render_studio_art as art
 AMP = "rock"
 KNOBS_ON_PLATE = ("gain", "bass", "mid", "treble", "master", "presence", "depth")
 FIRST_KNOB_X, KNOB_SPACING, KNOB_Y, PLATE_Z = 192, 89, 298, 45
-KNOB_SCALE = 27 / art.KNOB_RADIUS
+KNOB_RADIUS = 27
+KNOB_SCALE = KNOB_RADIUS / art.KNOB_RADIUS
+SCALE_DOTS, SCALE_RADIUS, DOT_RADIUS = 7, 1.34 * KNOB_RADIUS, KNOB_RADIUS / 13
+INK = (0.006, 0.005, 0.004)
+PRINT_Z = PLATE_Z + 0.3
 BEVEL_SEGMENTS = 2
 PANORAMA_W, PANORAMA_H = 256, 128
 TOWARD_LAMP = (-0.35, -0.75, 0.55)
@@ -73,9 +77,29 @@ def export(path):
     print(path, len(bpy.context.object.data.vertices), "vertices")
 
 
+def knob_x(index):
+    return FIRST_KNOB_X + index * KNOB_SPACING
+
+
+def print_scale(x, ink):
+    for dot in range(SCALE_DOTS):
+        angle = art.START_ANGLE + art.SWEEP_ANGLE * dot / (SCALE_DOTS - 1)
+        bpy.ops.mesh.primitive_circle_add(
+            vertices=12, radius=DOT_RADIUS * art.UNIT, fill_type="NGON",
+            location=art.at(x + SCALE_RADIUS * math.cos(angle), KNOB_Y + SCALE_RADIUS * math.sin(angle), PRINT_Z))
+        bpy.context.object.data.materials.append(ink)
+
+
+def print_faceplate():
+    ink = art.material("ink", INK, 0.6)
+    for index in range(len(KNOBS_ON_PLATE)):
+        print_scale(knob_x(index), ink)
+
+
 def export_head(path):
     empty_scene()
     art.build_head(art.STYLES[AMP])
+    print_faceplate()
     export(path)
 
 
@@ -91,8 +115,7 @@ def export_knob(path):
 def write_layout(path):
     with open(path, "w") as layout:
         for index, name in enumerate(KNOBS_ON_PLATE):
-            x = FIRST_KNOB_X + index * KNOB_SPACING
-            layout.write(f"{name} {x * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
+            layout.write(f"{name} {knob_x(index) * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
 
 
 def write_panorama(path):

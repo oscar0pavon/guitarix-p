@@ -7,6 +7,10 @@
  * art_directory and sets itself as what pengine draws. */
 bool gx_amp_scene_load(const char *art_directory);
 
+/* Follows the size of the window. Call between frames, from the thread that
+ * draws. */
+void gx_amp_scene_update(void);
+
 /* The working knob under a point of the window, or -1. */
 int gx_amp_scene_knob_at(float x, float y);
 

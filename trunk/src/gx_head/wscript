@@ -196,6 +196,7 @@ def build(bld):
         './builder/studio3d_knob_rock.glb',
         './builder/studio3d_rock.layout',
         './builder/studio3d_lights.hdr',
+        './builder/studio3d_label.ttf',
         './builder/liveplay.glade',
         './builder/ladspaliste.glade',
         './builder/crybaby_ui.glade',
