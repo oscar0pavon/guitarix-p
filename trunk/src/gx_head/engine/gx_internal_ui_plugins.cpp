@@ -103,6 +103,29 @@ int MaxLevel::activate(bool start, PluginDef *plugin) {
     return 0;
 }
 
+InputMeter::InputMeter()
+    : PluginDef() {
+    version = PLUGINDEF_VERSION;
+    flags = PGN_SNOOP;
+    id = "inputmeter";
+    name = "?inputmeter";
+    mono_audio = process;
+    register_params = regparam;
+}
+
+float InputMeter::level = 0;
+
+int InputMeter::regparam(const ParamReg& reg) {
+    reg.registerFloatVar("inputmeter.level", "", "SLMO", _("Input level"), &level, 0.0, 0.0, 1.0, 0.0, 0);
+    return 0;
+}
+
+void InputMeter::process(int count, float *input, float*, PluginDef*) {
+    for (int i = 0; i < count; i++) {
+        level = max(level, std::abs(input[i]));
+    }
+}
+
 
 /****************************************************************
  ** class TunerAdapter

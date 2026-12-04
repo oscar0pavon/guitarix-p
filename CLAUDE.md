@@ -20,12 +20,15 @@ All commands run from `trunk/`.
 |---|---|
 | `src/gx_head/gui/gx_studio_window.cpp` | Window, top bar, presets, style sheet |
 | `src/gx_head/gui/gx_knob_panel.cpp` | Canvas widgets: amp stack and top bar knobs |
+| `src/gx_head/gui/gx_amp_design.cpp` | The selectable amps: sound settings and label colors |
+| `src/gx_head/gui/gx_level_meter.cpp` | Input and output meters |
 | `src/gx_head/gui/gx_knob.cpp` | Knob drawing, dragging, parameter binding |
 | `tools/render_studio_art.py` | Blender script that renders the artwork |
 
 - `gx_main_window.cpp` opens the studio window. The classic window stays reachable from it.
 - A knob is bound to an engine parameter by its string ID (`KnobSpec`).
 - Knob and lamp positions in `gx_knob_panel.cpp` must match the coordinates in the render script.
+- A new amp needs an entry in `amp_designs`, a style with the same key in the render script and a higher upper limit for `ui.studio_amp` in `machine.cpp`.
 - New source files and artwork are listed in `src/gx_head/wscript`.
 
 Render the artwork after editing the script:

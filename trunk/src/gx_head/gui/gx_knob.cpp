@@ -52,7 +52,7 @@ Cairo::RefPtr<Cairo::ImageSurface> load_art(gx_engine::GxMachineBase& machine,
 ParameterKnob::ParameterKnob(gx_engine::GxMachineBase& machine_, const KnobSpec& spec_,
                              const Cairo::RefPtr<Cairo::ImageSurface>& frames_, const Color& ink_)
     : machine(machine_), spec(spec_), frames(frames_), ink(ink_),
-      center_x(0), center_y(0), radius(1) {
+      center_x(0), center_y(0), radius(1), available(true) {
     machine.signal_parameter_value<float>(spec.id).connect(
         sigc::hide(sigc::mem_fun(*this, &ParameterKnob::emit_changed)));
     if (spec.switch_id) {
@@ -80,13 +80,22 @@ bool ParameterKnob::label_contains(double x, double y) const {
         y > center_y + 1.3 * radius && y <= center_y + 2.1 * radius;
 }
 
-bool ParameterKnob::is_enabled() const {
+bool ParameterKnob::is_module_on() const {
     return !spec.switch_id || machine.get_parameter_value<bool>(spec.switch_id);
+}
+
+bool ParameterKnob::is_enabled() const {
+    return available && is_module_on();
+}
+
+void ParameterKnob::set_available(bool v) {
+    available = v;
+    changed();
 }
 
 void ParameterKnob::toggle_module() {
     if (spec.switch_id) {
-        machine.set_parameter_value(spec.switch_id, !is_enabled());
+        machine.set_parameter_value(spec.switch_id, !is_module_on());
         changed();
     }
 }

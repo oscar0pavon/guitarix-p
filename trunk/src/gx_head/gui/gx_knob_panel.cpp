@@ -29,11 +29,11 @@ const double lamp_x = 875;
 const double lamp_y = 272;
 const double lamp_radius = 20;
 const char *const power_switches[] = {"amp.tonestack.on_off", "con.on_off"};
-const Color engraved = {0.07, 0.05, 0.02};
 const Color silkscreen = {0.91, 0.89, 0.85};
 
 const KnobSpec head_knobs[] = {
     {"GAIN",     "amp2.stage1.Pregain",  nullptr,                -6.0},
+    {"DRIVE",    "gxdistortion.drive",   nullptr,                0.35},
     {"BASS",     "amp.tonestack.Bass",   "amp.tonestack.on_off", 0.5},
     {"MIDDLE",   "amp.tonestack.Middle", "amp.tonestack.on_off", 0.5},
     {"TREBLE",   "amp.tonestack.Treble", "amp.tonestack.on_off", 0.5},
@@ -65,6 +65,13 @@ void KnobPanel::set_canvas(double width, double height) {
 
 void KnobPanel::refresh() {
     queue_draw();
+}
+
+void KnobPanel::set_ink(const Color& color) {
+    ink = color;
+    for (auto& knob : knobs) {
+        knob->set_ink(color);
+    }
 }
 
 void KnobPanel::to_canvas(double& x, double& y) const {
@@ -145,18 +152,39 @@ TopKnob::TopKnob(gx_engine::GxMachineBase& machine_, const KnobSpec& spec)
 }
 
 AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
-    : KnobPanel(machine_, engraved), artwork(load_art(machine_, "studio_amp.png")) {
+    : KnobPanel(machine_, current_design(machine_).ink), gain_knob(nullptr) {
     set_canvas(1000, 780);
     set_size_request(640, 500);
-    double x = 220;
+    double x = 205;
     for (const KnobSpec& spec : head_knobs) {
-        add_knob(spec, x, 274, 27);
-        x += 112;
+        ParameterKnob& knob = add_knob(spec, x, 274, 27);
+        if (!gain_knob) {
+            gain_knob = &knob;
+        }
+        x += 95;
     }
+    machine.signal_parameter_value<int>("tube.select").connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::show_gain_availability)));
+    show_gain_availability();
+    machine.signal_parameter_value<int>(amp_design_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &AmpStack::show_design)));
+    show_design();
     for (const char *id : power_switches) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
     }
+}
+
+void AmpStack::show_design() {
+    const AmpDesign& design = current_design(machine);
+    artwork = load_art(machine, artwork_name(design));
+    set_ink(design.ink);
+    refresh();
+}
+
+void AmpStack::show_gain_availability() {
+    const int no_amp = machine.get_parameter("tube.select").getUpperAsFloat();
+    gain_knob->set_available(machine.get_parameter_value<int>("tube.select") != no_amp);
 }
 
 bool AmpStack::is_powered() const {
@@ -189,15 +217,17 @@ void AmpStack::draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {
     if (is_powered()) {
         draw_lamp(cr);
     }
-    cr->set_source_rgb(engraved.red, engraved.green, engraved.blue);
+    const Color& ink = current_design(machine).ink;
+    cr->set_source_rgb(ink.red, ink.green, ink.blue);
     centered_text(cr, "POWER", lamp_x, 323, 11);
 }
 
 void AmpStack::draw_lamp(const Cairo::RefPtr<Cairo::Context>& cr) const {
+    const Color& color = current_design(machine).lamp;
     auto glow = Cairo::RadialGradient::create(lamp_x, lamp_y, 2, lamp_x, lamp_y, 30);
     glow->add_color_stop_rgba(0, 1.0, 0.85, 0.7, 1.0);
-    glow->add_color_stop_rgba(0.3, 1.0, 0.15, 0.08, 0.95);
-    glow->add_color_stop_rgba(1, 1.0, 0.1, 0.05, 0.0);
+    glow->add_color_stop_rgba(0.3, color.red, color.green, color.blue, 0.95);
+    glow->add_color_stop_rgba(1, color.red, color.green, color.blue, 0.0);
     cr->set_source(glow);
     cr->arc(lamp_x, lamp_y, 30, 0, 2 * M_PI);
     cr->fill();

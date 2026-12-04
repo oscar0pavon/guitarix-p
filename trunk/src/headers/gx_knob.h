@@ -48,6 +48,8 @@ public:
     bool contains(double x, double y) const;
     bool label_contains(double x, double y) const;
     void toggle_module();
+    void set_available(bool v);
+    void set_ink(const Color& color) { ink = color; }
     void reset();
     double position() const;
     void set_position(double position);
@@ -58,12 +60,14 @@ private:
     gx_engine::GxMachineBase& machine;
     const KnobSpec spec;
     const Cairo::RefPtr<Cairo::ImageSurface> frames;
-    const Color ink;
+    Color ink;
     double center_x;
     double center_y;
     double radius;
+    bool available;
     sigc::signal<void> changed;
 
+    bool is_module_on() const;
     bool is_enabled() const;
     void draw_ticks(const Cairo::RefPtr<Cairo::Context>& cr, double alpha) const;
     void draw_frame(const Cairo::RefPtr<Cairo::Context>& cr) const;

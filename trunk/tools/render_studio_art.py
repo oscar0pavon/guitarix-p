@@ -16,7 +16,7 @@
 
 """Renders the studio window artwork.
 
-blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [amp|knob]
+blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|clean|blues|rock|metal]...
 
 Coordinates are those of the window canvas: x to the right, y downwards.
 """
@@ -232,24 +232,81 @@ def speaker(x, y, radius, paper, rubber, chrome, dark):
         screw(x + (radius + 14) * math.cos(a), y + (radius + 14) * math.sin(a), -20, chrome, dark)
 
 
-def build_amp():
-    tolex = add_noise(material("tolex", (0.012, 0.012, 0.013), 0.42), 22, 0.9)
-    piping = material("piping", (0.62, 0.56, 0.42), 0.35)
+def hex_mesh(x1, y1, x2, y2, z, radius, mat):
+    curve = bpy.data.curves.new("mesh", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = radius * 0.2 * UNIT
+    column = radius * math.sqrt(3)
+    for row, y in enumerate(np.arange(y1 + radius, y2 - radius * 0.5, radius * 1.5)):
+        for x in np.arange(x1 + column / 2 * (1 + row % 2), x2 - column / 2, column):
+            spline = curve.splines.new("POLY")
+            spline.points.add(5)
+            for corner, point in enumerate(spline.points):
+                a = math.pi / 3 * corner + math.pi / 6
+                point.co = (*at(x + radius * math.cos(a), y + radius * math.sin(a), z), 1)
+            spline.use_cyclic_u = True
+    obj = bpy.data.objects.new("mesh", curve)
+    bpy.context.collection.objects.link(obj)
+    obj.data.materials.append(mat)
+
+
+def glow(x, y, width, height, z, color):
+    for step in range(12):
+        shrink = 1 - step / 13
+        mat = material("glow", (0, 0, 0), 1)
+        bsdf = mat.node_tree.nodes["Principled BSDF"]
+        bsdf.inputs["Emission Color"].default_value = (*color, 1)
+        bsdf.inputs["Emission Strength"].default_value = 0.06 + step * 0.07
+        bpy.ops.mesh.primitive_circle_add(vertices=96, radius=UNIT, fill_type="NGON", location=at(x, y, z + step * 0.2))
+        bpy.context.object.scale = (width / 2 * shrink, height / 2 * shrink, 1)
+        bpy.context.object.data.materials.append(mat)
+
+
+def tolex_material(color):
+    return add_noise(material("tolex", color, 0.42), 22, 0.9)
+
+
+def tweed_material():
+    colors = ((0.23, 0.13, 0.035), (0.52, 0.36, 0.13))
+    return add_noise(material("tweed", colors[1], 0.7), 9, 0.6, (3, 0.35, 1), colors)
+
+
+STYLES = {
+    "clean": dict(name="CRYSTAL CLEAN", covering=(0.012, 0.012, 0.014), piping=(0.5, 0.5, 0.52),
+                  plate=(0.62, 0.63, 0.66), cloth=(0.30, 0.31, 0.33), thread=(0.09, 0.09, 0.10), jewel=(0.01, 0.03, 0.18)),
+    "blues": dict(name="VINTAGE BLUES", covering=None, piping=(0.12, 0.06, 0.025),
+                  plate=(0.55, 0.52, 0.45), cloth=(0.17, 0.07, 0.025), thread=(0.30, 0.17, 0.06), jewel=(0.2, 0.06, 0.002)),
+    "rock": dict(name="CLASSIC ROCK", covering=(0.012, 0.012, 0.013), piping=(0.62, 0.56, 0.42),
+                 plate=(0.62, 0.45, 0.19), cloth=(0.20, 0.15, 0.08), thread=(0.035, 0.03, 0.025), jewel=(0.18, 0.005, 0.005)),
+    "metal": dict(name="MODERN METAL", covering=(0.006, 0.006, 0.007), piping=(0.25, 0.008, 0.006),
+                  plate=(0.025, 0.025, 0.028), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005)),
+}
+
+
+def build_amp(style):
+    tolex = tweed_material() if style["covering"] is None else tolex_material(style["covering"])
+    piping = material("piping", style["piping"], 0.35)
     chrome = material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0)
     dark = material("dark", (0.008, 0.008, 0.008), 0.7)
     rubber = material("rubber", (0.015, 0.015, 0.015), 0.35)
-    gold = add_noise(material("gold", (0.62, 0.45, 0.19), 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
-    cloth = material("cloth", (0.20, 0.15, 0.08), 0.8)
-    thread = material("thread", (0.035, 0.03, 0.025), 0.7)
+    plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
+    cloth = material("cloth", style["cloth"] or (0.05, 0.05, 0.05), 0.8)
+    thread = material("thread", style["thread"], 0.7)
     paper = material("paper", (0.045, 0.04, 0.035), 0.8)
-    jewel = material("jewel", (0.18, 0.005, 0.005), 0.08)
+    jewel = material("jewel", style["jewel"], 0.08)
 
     cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), tolex, piping, chrome, dark)
     box(70, 58, 930, 224, -60, -12, dark)
-    weave(75, 62, 925, 220, -2, 6, cloth, thread)
-    text("Guitarix", 500, 138, 14, 92, chrome)
+    if style["cloth"] is None:
+        glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
+        hex_mesh(75, 62, 925, 220, -2, 9, material("steel", (0.03, 0.03, 0.033), 0.35, 1.0))
+    else:
+        weave(75, 62, 925, 220, -2, 6, cloth, thread)
+    text("Guitarix", 500, 128, 14, 88, chrome)
+    box(405, 174, 595, 204, 2, 10, dark, bevel=3)
+    text(style["name"], 500, 189, 11, 17, chrome)
 
-    box(75, 236, 925, 330, 38, 45, gold, bevel=2)
+    box(75, 236, 925, 330, 38, 45, plate, bevel=2)
     for x in (88, 912):
         for y in (248, 318):
             screw(x, y, 44, chrome, dark)
@@ -341,11 +398,12 @@ def render_knob_strip(path):
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     output = os.path.abspath(arguments[0])
-    wanted = arguments[1:] or ["amp", "knob"]
-    if "amp" in wanted:
-        scene = new_scene(CANVAS_W, CANVAS_H, 96)
-        build_amp()
-        render(scene, os.path.join(output, "studio_amp.png"))
+    wanted = arguments[1:] or ["knob", *STYLES]
+    for key, style in STYLES.items():
+        if key in wanted:
+            scene = new_scene(CANVAS_W, CANVAS_H, 96)
+            build_amp(style)
+            render(scene, os.path.join(output, f"studio_amp_{key}.png"))
     if "knob" in wanted:
         render_knob_strip(os.path.join(output, "studio_knob.png"))
 

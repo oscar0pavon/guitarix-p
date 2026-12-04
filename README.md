@@ -36,8 +36,11 @@ Guitarix can also load up LADSPA and LV2 plugins to comply the effect chain.
 
 This fork opens a new window styled like a real amp stack, on the same audio engine.
 
-- Amp head with Gain, Bass, Middle, Treble, Presence and Master. The red lamp switches the tone stack and presence on and off.
-- Top bar with Input, Gate, preset selector, Mute and Output.
+- Four amps, each with its own look and sound: Crystal Clean, Vintage Blues, Classic Rock and Modern Metal.
+  Choosing one sets the tubes, tone stack, cabinet, noise gate and knobs.
+- Amp head with Gain, Drive, Bass, Middle, Treble, Presence and Master. The lamp switches the tone stack and presence on and off.
+- Top bar with Input, Gate, preset selector, Mute and Output, with input and output level meters.
+- Choosing an amp switches off NAM, RTNeural and the mono convolver. The window shows them if a preset turns them on again.
 - Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
 - Click a knob's name to switch its module on or off.
 - **Classic view** opens the original window with the rack and all other features.

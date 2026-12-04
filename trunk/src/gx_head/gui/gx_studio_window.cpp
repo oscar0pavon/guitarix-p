@@ -26,6 +26,7 @@ const char *const product_name = "Guitarix";
 
 namespace {
 
+const char *const model_id = "tube.select";
 const KnobSpec input_spec  = {"INPUT",  "gain.gain",            "gain.on_off",       0.0};
 const KnobSpec gate_spec   = {"GATE",   "noise_gate.threshold", "noise_gate.on_off", 0.017};
 const KnobSpec output_spec = {"OUTPUT", "amp.out_master",       nullptr,             0.0};
@@ -41,6 +42,8 @@ const char *const style = R"(
 #studio button label, #studio button box, #studio button cellview { background: transparent; }
 #studio button:hover { background: #303034; }
 #studio button:checked { background: #8a2420; }
+#studio button.amp { padding: 4px; border: 2px solid #242427; }
+#studio button.amp.selected { border-color: #e8e4da; background: #303034; }
 )";
 
 } // namespace
@@ -54,17 +57,26 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       next_button(">"),
       mute_button("Mute"),
       classic_button("Classic view"),
+      input_meter(machine_, "inputmeter.level"),
+      output_meter(machine_, "maxlevel.left"),
       input_knob(machine_, input_spec),
       gate_knob(machine_, gate_spec),
       output_knob(machine_, output_spec),
+      amp_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
+      model_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
+      model_label("Tubes"),
       amp_stack(machine_) {
     set_name("studio");
     set_title(product_name);
-    set_default_size(1000, 880);
+    set_default_size(1000, 960);
     load_style();
     build_top_bar();
+    build_amp_bar();
+    build_model_bar();
 
     layout.pack_start(top_bar, Gtk::PACK_SHRINK);
+    layout.pack_start(amp_bar, Gtk::PACK_SHRINK);
+    layout.pack_start(model_bar, Gtk::PACK_SHRINK);
     layout.pack_start(amp_stack, Gtk::PACK_EXPAND_WIDGET);
     add(layout);
 
@@ -105,6 +117,7 @@ void StudioWindow::build_top_bar() {
     }
     preset_box.set_size_request(280, -1);
 
+    top_bar.pack_start(input_meter, Gtk::PACK_SHRINK);
     top_bar.pack_start(input_knob, Gtk::PACK_SHRINK);
     top_bar.pack_start(gate_knob, Gtk::PACK_SHRINK);
     top_bar.pack_start(title, Gtk::PACK_SHRINK, 16);
@@ -115,9 +128,89 @@ void StudioWindow::build_top_bar() {
     presets_group->pack_start(next_button, Gtk::PACK_SHRINK);
     top_bar.set_center_widget(*presets_group);
 
+    top_bar.pack_end(output_meter, Gtk::PACK_SHRINK);
     top_bar.pack_end(output_knob, Gtk::PACK_SHRINK);
     top_bar.pack_end(classic_button, Gtk::PACK_SHRINK);
     top_bar.pack_end(mute_button, Gtk::PACK_SHRINK);
+}
+
+void StudioWindow::build_amp_bar() {
+    amp_bar.set_halign(Gtk::ALIGN_CENTER);
+    for (const AmpDesign& design : amp_designs) {
+        auto artwork = Gdk::Pixbuf::create_from_file(
+            machine.get_options().get_builder_filepath(artwork_name(design)));
+        auto head = Gdk::Pixbuf::create_subpixbuf(artwork, 80, 0, 1840, 722);
+        auto image = Gtk::manage(new Gtk::Image(
+            head->scale_simple(150, 59, Gdk::INTERP_BILINEAR)));
+
+        auto content = Gtk::manage(new Gtk::Box(Gtk::ORIENTATION_VERTICAL, 2));
+        content->pack_start(*image, Gtk::PACK_SHRINK);
+        content->pack_start(*Gtk::manage(new Gtk::Label(design.name)), Gtk::PACK_SHRINK);
+
+        auto button = Gtk::manage(new Gtk::Button());
+        button->add(*content);
+        button->get_style_context()->add_class("amp");
+        button->signal_clicked().connect(sigc::bind(
+            sigc::mem_fun(*this, &StudioWindow::choose_amp), amp_buttons.size()));
+        amp_buttons.push_back(button);
+        amp_bar.pack_start(*button, Gtk::PACK_SHRINK);
+    }
+    machine.signal_parameter_value<int>(amp_design_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &StudioWindow::show_current_amp)));
+    show_current_amp();
+}
+
+void StudioWindow::choose_amp(int index) {
+    apply_design(machine, index);
+}
+
+void StudioWindow::show_current_amp() {
+    const int current = machine.get_parameter_value<int>(amp_design_id);
+    for (size_t i = 0; i < amp_buttons.size(); ++i) {
+        auto style = amp_buttons[i]->get_style_context();
+        if (static_cast<int>(i) == current) {
+            style->add_class("selected");
+        } else {
+            style->remove_class("selected");
+        }
+    }
+}
+
+void StudioWindow::build_model_bar() {
+    const value_pair *names = machine.get_parameter(model_id).getValueNames();
+    for (const value_pair *name = names; name->value_id; ++name) {
+        const bool no_amp = !(name + 1)->value_id;
+        model_box.append(no_amp ? "No amp" : gx_engine::Parameter::value_label(*name));
+    }
+    model_bar.set_halign(Gtk::ALIGN_CENTER);
+    model_bar.pack_start(model_label, Gtk::PACK_SHRINK);
+    model_bar.pack_start(model_box, Gtk::PACK_SHRINK);
+    model_bar.pack_start(replacement_label, Gtk::PACK_SHRINK, 12);
+    show_replacements();
+    Glib::signal_timeout().connect(
+        sigc::mem_fun(*this, &StudioWindow::show_replacements), 500);
+
+    show_current_model();
+    model_changed = model_box.signal_changed().connect(
+        sigc::mem_fun(*this, &StudioWindow::on_model_chosen));
+    machine.signal_parameter_value<int>(model_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &StudioWindow::show_current_model)));
+}
+
+void StudioWindow::on_model_chosen() {
+    machine.set_parameter_value(model_id, model_box.get_active_row_number());
+}
+
+void StudioWindow::show_current_model() {
+    model_changed.block();
+    model_box.set_active(machine.get_parameter_value<int>(model_id));
+    model_changed.unblock();
+}
+
+bool StudioWindow::show_replacements() {
+    const std::string names = active_replacements(machine);
+    replacement_label.set_text(names.empty() ? "" : "Also in the chain: " + names);
+    return true;
 }
 
 void StudioWindow::fill_presets() {

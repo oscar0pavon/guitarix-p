@@ -6,18 +6,22 @@
 - [ ] Mute button silences the output
 - [ ] `./waf install` includes the artwork and the installed build starts
 
+## Studio presets
+- [ ] Own `Studio` bank that starts from a clean state, so old presets do not leak into the sound
+- [ ] Keep Input and Output fixed when switching (proposed, not decided)
+- [ ] Find which old setting makes the amps clip with an existing config
+
 ## Studio window
 - [ ] Cabinet selector with Level, Bass and Treble (the cabinet is only a picture)
 - [ ] Save presets
 - [ ] Keyboard shortcuts, including preset keys
 - [ ] MIDI learn on the knobs
 - [ ] Tuner
-- [ ] Input and output meters
 - [ ] Pages for pedals, EQ and effects
 
 ## Look
-- [ ] Faceplate: gold or black
-- [ ] Grille: cloth or metal mesh with a glow
+- [ ] Tune the sound and volume of each amp by ear
+- [ ] Different shapes and knob styles per amp
 - [ ] Proportions: larger head and knobs, smaller cabinet
 - [ ] Final name and logo
 

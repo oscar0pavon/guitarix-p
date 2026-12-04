@@ -67,6 +67,16 @@ public:
 };
 
 
+class InputMeter: public PluginDef {
+private:
+    static float level;
+    static void process(int count, float *input, float *output, PluginDef*);
+    static int regparam(const ParamReg& reg);
+public:
+    InputMeter();
+};
+
+
 /****************************************************************
  ** class TunerAdapter
  */

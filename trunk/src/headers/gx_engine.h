@@ -93,6 +93,7 @@ public:
 #endif
     Directout directout;
     MaxLevel maxlevel;
+    InputMeter inputmeter;
     OscilloscopeAdapter oscilloscope;
     ConvolverMonoAdapter mono_convolver;
     ConvolverStereoAdapter stereo_convolver;

@@ -258,6 +258,7 @@ GxMachine::GxMachine(gx_system::CmdlineOptions& options_):
     up.signal_changed().connect(
         sigc::mem_fun(this, &GxMachineBase::tuner_switch));
     pmap.reg_non_midi_par("system.show_tuner", (bool*)0, false);
+    pmap.reg_non_midi_par("ui.studio_amp", (int*)0, true, 2, 0, 3);
     pmap.reg_non_midi_par("system.stick_tuner", (bool*)0, false);
     BoolParameter& mp = pmap.reg_par("system.midiout_tuner", "Tuner midi output",(bool*)0, false, false)->getBool();
     mp.signal_changed().connect(

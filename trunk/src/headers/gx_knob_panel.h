@@ -21,7 +21,7 @@
 #include <memory>
 #include <vector>
 
-#include "gx_knob.h"
+#include "gx_amp_design.h"
 
 namespace gx_studio {
 
@@ -34,12 +34,13 @@ protected:
     ParameterKnob& add_knob(const KnobSpec& spec, double x, double y, double radius);
     void set_canvas(double width, double height);
     void refresh();
+    void set_ink(const Color& color);
 
     virtual void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {}
     virtual bool on_canvas_click(double x, double y) { return false; }
 
 private:
-    const Color ink;
+    Color ink;
     const Cairo::RefPtr<Cairo::ImageSurface> knob_frames;
     std::vector<std::unique_ptr<ParameterKnob>> knobs;
     KnobDrag drag;
@@ -64,8 +65,11 @@ public:
     explicit AmpStack(gx_engine::GxMachineBase& machine);
 
 private:
-    const Cairo::RefPtr<Cairo::ImageSurface> artwork;
+    Cairo::RefPtr<Cairo::ImageSurface> artwork;
+    ParameterKnob *gain_knob;
 
+    void show_design();
+    void show_gain_availability();
     bool is_powered() const;
     void toggle_power();
     void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) override;

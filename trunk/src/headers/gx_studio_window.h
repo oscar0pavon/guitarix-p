@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "gx_knob_panel.h"
+#include "gx_level_meter.h"
 
 namespace gx_system { class PresetFileGui; }
 
@@ -45,17 +46,33 @@ private:
     Gtk::Button next_button;
     Gtk::ToggleButton mute_button;
     Gtk::Button classic_button;
+    LevelMeter input_meter;
+    LevelMeter output_meter;
     TopKnob input_knob;
     TopKnob gate_knob;
     TopKnob output_knob;
+    Gtk::Box amp_bar;
+    std::vector<Gtk::Button*> amp_buttons;
+    Gtk::Box model_bar;
+    Gtk::Label model_label;
+    Gtk::ComboBoxText model_box;
+    Gtk::Label replacement_label;
     AmpStack amp_stack;
     std::vector<std::pair<gx_system::PresetFileGui*, Glib::ustring>> presets;
     sigc::connection preset_changed;
     sigc::connection mute_toggled;
+    sigc::connection model_changed;
     sigc::signal<void> classic_view;
 
     void load_style();
     void build_top_bar();
+    void build_amp_bar();
+    void choose_amp(int index);
+    void show_current_amp();
+    void build_model_bar();
+    void on_model_chosen();
+    void show_current_model();
+    bool show_replacements();
     void fill_presets();
     void show_current_preset();
     void on_preset_chosen();
