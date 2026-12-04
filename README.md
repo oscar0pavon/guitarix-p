@@ -1,4 +1,4 @@
-# guitarix
+# guitarix-p
 
 > **Unofficial fork** of [Guitarix](https://github.com/brummer10/guitarix), modified by Oscar Pavon since December 2026
 > to add an amp-style window. It is not maintained or endorsed by the Guitarix authors,
@@ -80,9 +80,10 @@ the GPL version 3 or later. See [trunk/COPYING](trunk/COPYING).
 
 ## Building guitarix from source code
 
-- git clone https://github.com/oscar0pavon/guitarix.git
-- cd guitarix
+- git clone https://github.com/oscar0pavon/guitarix-p.git
+- cd guitarix-p
 - git submodule update --init --recursive
+- build [pengine](https://github.com/oscar0pavon/pengine) in `../pengine` (it needs [pway](https://github.com/oscar0pavon/pway) and [pfonts](https://github.com/oscar0pavon/pfonts) installed)
 - cd trunk
 - ./waf configure --prefix=/usr  --includeresampler --includeconvolver --optimization 
 - ./waf build

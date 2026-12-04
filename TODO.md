@@ -8,6 +8,16 @@ In this order:
 4. [ ] Bring High Gain closer to the capture, guided by step 1
 5. [ ] Studio presets with Save and Save As
 
+## Pengine window
+- [x] Empty window opened by `guitarix --pengine`
+- [ ] Draw one amp with working Gain and Master knobs
+- [ ] Alpha blended and rotating 2D quads for the artwork
+- [ ] Interface to read and set parameters and read the meters
+- [ ] Draw only when something changes, or follow vsync (it sleeps 16 ms per frame now)
+- [ ] Reopen after closing it
+- [ ] pengine: `pe_vk_swch_choose_surface_format` loops forever when the surface query fails (`u8` counter)
+- [ ] pway: skip the data device when the compositor has no seat
+
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
 - [ ] Check noise and feedback on Modern Metal

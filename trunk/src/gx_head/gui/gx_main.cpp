@@ -33,6 +33,8 @@
 #include <string>           // NOLINT
 #include <thread>
 
+#include "gx_window.h"
+
 #include "jsonrpc.h"
 
 #ifdef HAVE_AVAHI
@@ -804,6 +806,25 @@ static bool is_frontend(int argc, char *argv[]) {
     return false;
 }
 
+class PengineWindow: public sigc::trackable {
+private:
+    std::thread thread;
+    void close() {
+        if (thread.joinable()) {
+            gx_window_close();
+            thread.join();
+        }
+    }
+public:
+    void open() {
+        thread = std::thread(gx_window_run);
+        // quitting ends in _exit(), which skips destructors
+        GxExit::get_instance().signal_exit().connect(
+            sigc::hide(sigc::mem_fun(*this, &PengineWindow::close)));
+    }
+    ~PengineWindow() { close(); }
+};
+
 static void mainGtk(gx_system::CmdlineOptions& options, NsmSignals& nsmsig, GxTheme& theme, GxSplashBox *Splash, bool need_new_preset) {
 /*
     GxRtCheck rtc;
@@ -840,6 +861,10 @@ static void mainGtk(gx_system::CmdlineOptions& options, NsmSignals& nsmsig, GxTh
     if (!options.get_setbank().empty())
         machine.load_preset(machine.get_bank_file(options.get_cmdline_bank()), options.get_cmdline_preset()); 
     delete Splash;
+    PengineWindow pengine_window;
+    if (options.get_pengine_window()) {
+        pengine_window.open();
+    }
     gui.run();
 }
 

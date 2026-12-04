@@ -23,6 +23,9 @@ def options(opt):
     guitarix_prog.add_option(
         '--jack-session', action='store_const', default=False, const=True,
         help=('Try to build with jack session support  [Default: no]'))
+    guitarix_prog.add_option(
+        '--pengine-dir', default=None,
+        help=('Built pengine source tree  [Default: pengine beside this repository]'))
 
 def configure(conf):
     if not Options.options.no_avahi:
@@ -35,6 +38,22 @@ def configure(conf):
         conf.check_cfg(package='bluez', args='--cflags --libs', uselib_store='BLUEZ', mandatory=0)
     if not Options.options.no_nsm:
         conf.check_cfg(package='liblo', args='--cflags --libs', uselib_store='LIBLO', mandatory=0)
+
+    configure_pengine(conf)
+
+def configure_pengine(conf):
+    conf.load('compiler_c')
+    directory = Options.options.pengine_dir or conf.path.find_node('../../../..').abspath() + '/pengine'
+    if not os.path.isfile(os.path.join(directory, 'lib', 'libpengine.a')):
+        conf.fatal('pengine is not built in %s, run make there or pass --pengine-dir' % directory)
+    conf.env.INCLUDES_PENGINE = [directory + '/src', directory + '/src/external', '/usr/local/include']
+    conf.env.LIBPATH_PENGINE = [directory + '/lib', '/usr/local/lib']
+    conf.env.LIB_PENGINE = ['pengine', 'pfonts', 'pway', 'vulkan', 'GL', 'EGL', 'wayland-client',
+                            'wayland-egl', 'xkbcommon', 'm', 'pthread', 'dl']
+    # the engine's headers change layout with these, see its include.make
+    conf.env.DEFINES_PENGINE = ['LINUX', 'DESKTOP', 'VULKAN', 'DEBUG', 'EDITOR',
+                                'CGLM_FORCE_DEPTH_ZERO_TO_ONE', 'CGLM_FORCE_LEFT_HANDED']
+    conf.msg('Checking for pengine', directory)
 
 def gperf2cc(task):
     def generated(node):
@@ -223,6 +242,7 @@ def build(bld):
         ]
 
     incl = ['.',
+            '../gx_window',
             './engine',
             './engine/tabels',
             '../..','..','../headers',
@@ -262,6 +282,14 @@ def build(bld):
     uselib += ['gxwmm']
     uselib += ['libnam']
     uselib += ['librtneural']
+    bld.stlib(
+        source = '../gx_window/gx_window.c',
+        target = 'gx_window',
+        cflags = ['-fcommon'],
+        use = 'PENGINE',
+        install_path = None,
+        )
+    uselib += ['gx_window', 'PENGINE']
     bld.program(
         includes = incl,
         source = sources,

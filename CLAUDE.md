@@ -14,6 +14,15 @@ All commands run from `trunk/`.
 
 `-B` loads the glade files and artwork from the source tree. `/usr/bin/guitarix` is the installed build and does not include local changes.
 
+## Pengine window
+
+The new main window, drawn with pengine, pway and pfonts, in the same program. It replaces the studio window when it can. So far it is an empty window: `guitarix --pengine` opens it beside the studio window.
+
+- C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
+- It runs on its own thread. `PengineWindow` in `gx_main.cpp` closes it on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
+- `./waf configure` expects a built pengine beside the repository, or `--pengine-dir`. After an engine change run `make` in pengine. If waf does not relink, remove `build/src/gx_head/guitarix`.
+- Test it under headless `sway` (`WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1`) with a private `XDG_RUNTIME_DIR`. Without a Wayland seat, as in headless weston, pway breaks the connection and pengine loops forever.
+
 ## Studio window
 
 | File | Content |
