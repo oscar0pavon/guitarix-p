@@ -230,6 +230,9 @@ STYLES = {
                   plate=(0.025, 0.025, 0.028), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005), textured=True),
     "rhythm": dict(name="COMBO RHYTHM", covering=(0.009, 0.009, 0.010), piping=(0.55, 0.55, 0.57),
                    plate=(0.55, 0.56, 0.58), cloth=(0.035, 0.035, 0.038), thread=(0.011, 0.011, 0.012), jewel=(0.2, 0.06, 0.002)),
+    "recto": dict(name="RECTIFIER", covering=(0.007, 0.007, 0.008), piping=(0.02, 0.02, 0.022),
+                  plate=(0.006, 0.006, 0.007), cloth=None, thread=(0.012, 0.012, 0.012), jewel=(0.18, 0.005, 0.005),
+                  textured=True, grain="tolex_grain", diamond=True),
 }
 
 
@@ -251,6 +254,8 @@ NAM_STYLES = {
 def materials(style):
     textured = style.get("textured", False)
     covering = croc_material if textured else tolex_material
+    if "grain" in style:
+        covering = lambda color: material(style["grain"], tuple(2.2 * c + 0.012 for c in color), 0.5)
     return dict(
         covering=tweed_material() if style["covering"] is None else covering(style["covering"]),
         piping=material("piping", style["piping"], 0.35),
@@ -262,11 +267,53 @@ def materials(style):
     )
 
 
+def diamond_front(name, chrome, dark):
+    """Tread plate with a slotted panel and the name badge across it."""
+    sheet = material("sheet", (0.55, 0.56, 0.58), 0.22, 1.0)
+    box(75, 62, 925, 220, -8, 0, sheet, bevel=0)
+    for row, y in enumerate(range(76, 220, 26)):
+        for column, x in enumerate(range(94, 920, 30)):
+            lean = math.radians(42 if (row + column) % 2 else -42)
+            along, across = (math.cos(lean), math.sin(lean)), (-math.sin(lean), math.cos(lean))
+            outline = [(x + a * along[0] + b * across[0], y + a * along[1] + b * across[1])
+                       for a, b in ((-13, 0), (-6, -3), (6, -3), (13, 0), (6, 3), (-6, 3))]
+            prism(outline, 0, 4, chrome, bevel=1.5)
+    satin = material("satin", (0.62, 0.62, 0.64), 0.38, 1.0)
+    rounded_box(190, 107, 810, 175, 0, 9, satin, bevel=10)
+    for first in (206, 640):
+        for slot in range(13):
+            box(first + 12 * slot, 117, first + 12 * slot + 5, 165, 8, 9.6, dark, bevel=0)
+    rounded_box(386, 112, 614, 170, 6, 14, chrome, bevel=7)
+    box(394, 119, 606, 163, 10, 15, dark, bevel=2)
+    text("Guitarix", 500, 134, 17, 36, chrome)
+    text(name, 500, 154, 17, 16, chrome)
+
+
+def build_chrome_knob(center):
+    """A knurled chrome knob with a black line, along x."""
+    steel = material("steel", (0.78, 0.78, 0.80), 0.2, 1.0)
+    line = material("line", (0.012, 0.012, 0.012), 0.5)
+    radius = KNOB_RADIUS
+    parts = [
+        cylinder(center, center, 1, 6, radius * 0.92, steel, bevel=2),
+        cylinder(center, center, 6, 28, radius * 0.76, steel, bevel=4),
+        box(center + radius * 0.12, center - 2, center + radius * 0.72, center + 2, 27, 29, line, bevel=0.5),
+    ]
+    for index in range(36):
+        a = 2 * math.pi * index / 36
+        r = radius * 0.76
+        parts.append(cylinder(center + r * math.cos(a), center + r * math.sin(a), 6, 23, 1.3, steel))
+    return parts
+
+
 def build_head(style):
     m = materials(style)
     chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
     textured = style.get("textured", False)
-    if textured:
+    diamond = style.get("diamond", False)
+    if diamond:
+        plate = material("plate", style["plate"], 0.4, 0.4)
+    elif textured:
         plate = material("plate_brushed", (0.07, 0.07, 0.078), 0.34, 1.0)
     else:
         plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
@@ -274,14 +321,17 @@ def build_head(style):
 
     cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), m["covering"], m["piping"], chrome, dark, textured)
     box(70, 58, 930, 224, -60, -12, dark)
-    if style["cloth"] is None:
-        glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
-        hex_mesh(75, 62, 925, 220, -2, 9, material("steel", (0.03, 0.03, 0.033), 0.35, 1.0))
+    if diamond:
+        diamond_front(style["name"], chrome, dark)
     else:
-        weave(75, 62, 925, 220, -2, 6, m["cloth"], m["thread"])
-    text("Guitarix", 500, 128, 14, 88, chrome)
-    box(405, 174, 595, 204, 2, 10, dark, bevel=3)
-    text(style["name"], 500, 189, 11, 17, chrome)
+        if style["cloth"] is None:
+            glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
+            hex_mesh(75, 62, 925, 220, -2, 9, material("steel", (0.03, 0.03, 0.033), 0.35, 1.0))
+        else:
+            weave(75, 62, 925, 220, -2, 6, m["cloth"], m["thread"])
+        text("Guitarix", 500, 128, 14, 88, chrome)
+        box(405, 174, 595, 204, 2, 10, dark, bevel=3)
+        text(style["name"], 500, 189, 11, 17, chrome)
 
     if textured:
         rounded_box(62, 232, 938, 344, 38, 45, plate, bevel=3)

@@ -44,6 +44,11 @@ const Binding bindings[GX_KNOB_COUNT] = {
     {"highgain.post",        nullptr,                0.3},
     {"highgain.resonance",   nullptr,                0.5},
     {"highgain.presence",    nullptr,                0.9},
+    {"rectifier.bass",       nullptr,                0.5},
+    {"rectifier.mid",        nullptr,                0.5},
+    {"rectifier.treble",     nullptr,                0.6},
+    {"rectifier.master",     nullptr,                0.3},
+    {"rectifier.presence",   nullptr,                0.5},
     {"ts9sim.drive",            "ts9sim.on_off",        0.35},
     {"ts9sim.level",            "ts9sim.on_off",        -6.0},
     {"ts9sim.tone",             "ts9sim.on_off",        400},
@@ -175,7 +180,7 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     bright_requested = false;
     const auto options = sigc::hide_return(sigc::mem_fun(*this, &PengineWindow::show_options));
     for (const char *id : {"tube.select", "highgain.voicing", "highgain.channel",
-                           gx_studio::amp_design_id}) {
+                           "rectifier.mode", gx_studio::amp_design_id}) {
         machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
     }
     machine.signal_parameter_value<bool>("cab.on_off").connect(sigc::hide(options));
@@ -194,7 +199,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
         sigc::mem_fun(*this, &PengineWindow::show_options), warning_milliseconds);
     show_options();
     const auto switches = sigc::mem_fun(*this, &PengineWindow::show_switches);
-    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "nam.on_off", "highgain.on_off"}) {
+    for (const char *id : {"amp.tonestack.on_off", "con.on_off", "nam.on_off", "highgain.on_off",
+                           "rectifier.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(sigc::hide(switches));
     }
     machine.signal_parameter_value<float>("cab.treble").connect(sigc::hide(switches));
@@ -417,7 +423,11 @@ void PengineWindow::apply_option(int option, int step) {
         step_choice(machine, "highgain.voicing", step, 2);
         break;
     case OPTION_MODE:
-        step_choice(machine, "highgain.channel", step, 2, first_mode);
+        if (gx_studio::current_design(machine).rectifier) {
+            step_choice(machine, "rectifier.mode", step, choices(machine, "rectifier.mode"));
+        } else {
+            step_choice(machine, "highgain.channel", step, 2, first_mode);
+        }
         break;
     case OPTION_CABINET:
         gx_studio::set_cabinet(machine, !machine.get_parameter_value<bool>("cab.on_off"));
@@ -455,7 +465,7 @@ bool PengineWindow::show_options() {
         std::snprintf(option.text, sizeof(option.text), "%s", text.c_str());
         options.push_back(option);
     };
-    const bool tubes = !design.capture && !design.high_gain;
+    const bool tubes = gx_studio::uses_tubes(design);
     if (tubes) {
         const int index = machine.get_parameter_value<int>("tube.select");
         const value_pair *names = machine.get_parameter("tube.select").getValueNames();
@@ -469,6 +479,12 @@ bool PengineWindow::show_options() {
     if (design.rhythm) {
         add(OPTION_MODE, machine.get_parameter_value<int>("highgain.channel") > first_mode ?
             "Mode: Crunch" : "Mode: Clean");
+    }
+    if (design.rectifier) {
+        const int index = machine.get_parameter_value<int>("rectifier.mode");
+        const value_pair *names = machine.get_parameter("rectifier.mode").getValueNames();
+        add(OPTION_MODE, std::string("Mode: ") +
+            gx_engine::Parameter::value_label(names[index]));
     }
     if (design.capture) {
         const std::string capture = gx_studio::capture_name(machine);
@@ -613,7 +629,7 @@ bool PengineWindow::is_enabled(GxKnobName knob) const {
     if (knob == GX_KNOB_GAIN) {
         const gx_studio::AmpDesign& design = gx_studio::current_design(machine);
         const int no_tubes = machine.get_parameter("tube.select").getUpperAsFloat();
-        return design.capture || design.high_gain ||
+        return !gx_studio::uses_tubes(design) ||
             machine.get_parameter_value<int>("tube.select") != no_tubes;
     }
     const char *switch_id = bindings[knob].switch_id;

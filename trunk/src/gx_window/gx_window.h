@@ -26,6 +26,12 @@ enum GxKnobName {
   GX_KNOB_POST,
   GX_KNOB_RESONANCE,
   GX_KNOB_HG_PRESENCE,
+  //of the Rectifier engine
+  GX_KNOB_RECT_BASS,
+  GX_KNOB_RECT_MID,
+  GX_KNOB_RECT_TREBLE,
+  GX_KNOB_RECT_MASTER,
+  GX_KNOB_RECT_PRESENCE,
   //of the pedals, three each
   GX_KNOB_OD_DRIVE,
   GX_KNOB_OD_LEVEL,
@@ -41,7 +47,7 @@ enum GxKnobName {
 };
 
 //the amps, in the order of amp_designs
-enum { GX_AMP_COUNT = 7 };
+enum { GX_AMP_COUNT = 8 };
 enum GxMeter { GX_METER_INPUT, GX_METER_OUTPUT, GX_METERS };
 enum GxLevel { GX_LEVEL_NORMAL, GX_LEVEL_HIGH, GX_LEVEL_CLIPPED };
 

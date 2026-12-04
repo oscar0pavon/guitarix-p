@@ -41,6 +41,8 @@ FULL = SIMPLE[:4] + (("master", "MASTER"), ("presence", "PRESENCE"), ("depth", "
 CAPTURE = SIMPLE[:4] + (("presence", "PRESENCE"), ("depth", "DEPTH"), ("output", "OUTPUT"))
 HIGH_GAIN = (("gain", "GAIN"), ("low", "LOW"), ("hg_mid", "MID"), ("high", "HIGH"), ("post", "POST"),
              ("resonance", "RESONANCE"), ("hg_presence", "PRESENCE"), ("output", "OUTPUT"))
+RECTIFIER = (("gain", "GAIN"), ("rect_bass", "BASS"), ("rect_mid", "MID"), ("rect_treble", "TREBLE"),
+             ("rect_master", "MASTER"), ("rect_presence", "PRESENCE"), ("output", "OUTPUT"))
 #amp: look, knobs and their row
 AMPS = {
     "clean": ("clean", SIMPLE, SIMPLE_ROW),
@@ -50,6 +52,7 @@ AMPS = {
     "nam": ("nam_black", CAPTURE, FULL_ROW),
     "highgain": ("metal", HIGH_GAIN, FULL_ROW),
     "rhythm": ("rhythm", HIGH_GAIN, FULL_ROW),
+    "recto": ("recto", RECTIFIER, (236, 89)),
 }
 KNOB_RADIUS = 29
 KNOB_SCALE = KNOB_RADIUS / art.KNOB_RADIUS
@@ -160,6 +163,8 @@ def export_knob(path, look):
     key = "nam" if look.startswith("nam") else look
     if key == "metal":
         art.build_chicken_head_knob(0)
+    elif key == "recto":
+        art.build_chrome_knob(0)
     elif key in art.KNOBS:
         art.build_dot_knob(0, art.KNOBS[key])
     else:

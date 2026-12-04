@@ -62,6 +62,7 @@ struct AmpDesign {
     bool capture;
     bool high_gain;
     bool rhythm;
+    bool rectifier;
 };
 
 extern const char *const amp_design_id;
@@ -76,6 +77,8 @@ void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path);
 void use_impulse(gx_engine::GxMachineBase& machine, bool on);
 const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& machine);
 bool takes_impulse(const AmpDesign& design);
+// an amp built on the tube model, not on an amp module of its own
+bool uses_tubes(const AmpDesign& design);
 // the switches behind the power lamp of the current amp
 std::vector<const char*> power_switches(gx_engine::GxMachineBase& machine);
 bool is_powered(gx_engine::GxMachineBase& machine);

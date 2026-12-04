@@ -34,6 +34,7 @@ const std::pair<const char*, const char*> replacements[] = {
     {"RTNeural Multi",   "mrtneural.on_off"},
     {"Convolver",        "jconv_mono.on_off"},
     {"High Gain",        "highgain.on_off"},
+    {"Rectifier",        "rectifier.on_off"},
 };
 
 struct CabinetModel {
@@ -133,6 +134,23 @@ void select_high_gain(gx_engine::GxMachineBase& machine, const AmpDesign& design
     machine.set_parameter_value("highgain.on_off", true);
 }
 
+void select_rectifier(gx_engine::GxMachineBase& machine, const AmpDesign& design) {
+    const std::pair<const char*, float> knobs[] = {
+        {"rectifier.bass", design.bass},
+        {"rectifier.mid", design.middle},
+        {"rectifier.treble", design.treble},
+        {"rectifier.master", 0.3},
+        {"rectifier.presence", design.presence},
+    };
+    for (const auto& knob : knobs) {
+        machine.set_parameter_value(knob.first, knob.second);
+    }
+    select(machine, "rectifier.mode", "red_normal");
+    select(machine, "rectifier.pp", "pre");
+    machine.set_parameter_value("rectifier.position", 20);
+    machine.set_parameter_value("rectifier.on_off", true);
+}
+
 float unit_energy_gain(SndfileHandle file) {
     std::vector<float> samples(file.frames() * file.channels());
     file.readf(samples.data(), file.frames());
@@ -152,11 +170,16 @@ const float impulse_trim = -8.6;
 const float thick_voicing_trim = 1.5;
 const float crunch_trim = -3;
 const float bright_treble = 5;
+// in the order of rectifier.mode
+const float rectifier_trims[] = {-0.7, 1.8, 0, 0, 1.8};
 
 namespace {
 
 float channel_trim(gx_engine::GxMachineBase& machine) {
     const AmpDesign& design = current_design(machine);
+    if (design.rectifier) {
+        return rectifier_trims[machine.get_parameter_value<int>("rectifier.mode")];
+    }
     if (!design.high_gain) {
         return 0;
     }
@@ -200,6 +223,10 @@ const std::vector<AmpDesign> amp_designs = {
      {0.0, 1.0}, {0.0, 0.0}, 0.4, 0, 0.50, 0.50, 0.60, 0.50,
      {false, 0.35}, {false, 0.5},
      -1.4, false, true, false, true, true},
+    {"recto", "Rectifier", "noamp", "JCM-800", "4x12",
+     {0.0, 1.0}, {0.0, 0.0}, 0.6, 0, 0.50, 0.50, 0.60, 0.50,
+     {false, 0.35}, {false, 0.5},
+     -5.6, true, true, false, false, false, true},
 };
 
 void load_capture(gx_engine::GxMachineBase& machine, const std::string& path) {
@@ -259,7 +286,11 @@ std::string capture_name(gx_engine::GxMachineBase& machine) {
 }
 
 bool takes_impulse(const AmpDesign& design) {
-    return design.capture || design.high_gain;
+    return !uses_tubes(design);
+}
+
+bool uses_tubes(const AmpDesign& design) {
+    return !design.capture && !design.high_gain && !design.rectifier;
 }
 
 void match_level(gx_engine::GxMachineBase& machine) {
@@ -297,6 +328,9 @@ std::vector<const char*> power_switches(gx_engine::GxMachineBase& machine) {
     }
     if (current_design(machine).high_gain) {
         return {"highgain.on_off"};
+    }
+    if (current_design(machine).rectifier) {
+        return {"rectifier.on_off"};
     }
     return {"amp.tonestack.on_off", "con.on_off"};
 }
@@ -343,6 +377,10 @@ void apply_gain(gx_engine::GxMachineBase& machine) {
         machine.set_parameter_value("highgain.pre", design.preamp.at(position));
         return;
     }
+    if (design.rectifier) {
+        machine.set_parameter_value("rectifier.pre", design.preamp.at(position));
+        return;
+    }
     machine.set_parameter_value("amp2.stage1.Pregain", design.preamp.at(position));
     machine.set_parameter_value("gxdistortion.drive", design.drive.at(position));
 }
@@ -382,7 +420,7 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
     }
-    const bool tube_amp = !design.capture && !design.high_gain;
+    const bool tube_amp = uses_tubes(design);
     machine.set_parameter_value("amp.tonestack.on_off", tube_amp);
     machine.set_parameter_value("con.on_off", tube_amp);
     if (design.capture) {
@@ -390,7 +428,9 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
         machine.set_parameter_value("nam.position", 20);
         machine.set_parameter_value("nam.output", 0.0f);
         machine.set_parameter_value("nam.on_off", true);
-    } else {
+    }
+    if (design.rectifier) {
+        select_rectifier(machine, design);
     }
     if (design.high_gain) {
         select_high_gain(machine, design);
@@ -423,7 +463,8 @@ AmpFollower::AmpFollower(gx_engine::GxMachineBase& machine_): machine(machine_) 
         sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
     machine.signal_parameter_value<bool>("cab.on_off").connect(
         sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
-    for (const char *id : {amp_design_id, "cab.select", "highgain.voicing", "highgain.channel"}) {
+    for (const char *id : {amp_design_id, "cab.select", "highgain.voicing", "highgain.channel",
+                           "rectifier.mode"}) {
         machine.signal_parameter_value<int>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_level)));
     }

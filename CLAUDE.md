@@ -54,6 +54,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 | `src/gx_head/gui/gx_amp_design.cpp` | The selectable amps: sound settings, cabinets, level matching |
 | `src/gx_head/gui/gx_gigs.cpp` | Saving and loading gigs |
 | `src/gx_head/engine/gx_high_gain.cpp` | The High Gain amp: tube stages, tone stack, power amp (unit `highgain`) |
+| `src/gx_head/engine/gx_rectifier.cpp` | The Rectifier amp: five stages, a tone stack per channel, power amp (unit `rectifier`) |
 | `src/gx_head/engine/gx_circuit.cpp` | Solver for the resistor and capacitor networks between its stages |
 
 - A knob is bound to an engine parameter by its string ID (`bindings`).
@@ -89,6 +90,14 @@ Lower the output (`cabinettrim.level`) before measuring distortion: output clipp
 - The 12AX7 model idles about 12% below the plate voltages printed on a related schematic. The power amp is a feedback soft clipper.
 - Schematics and captures are the user's files in `/root/amps` and stay out of the repository.
 - Compared with a Gain 5 lead capture on a synthetic chug with the 4x12 cabinet, High and Presence at 0.9 match the band balance within about 1 dB, except 250-400 Hz and above 6 kHz.
+
+## Rectifier amp
+
+- `rectifier` is the two channel Dual Rectifier, a mono rack unit like `highgain`, sharing its `TriodeStage`.
+- Values come from `/root/amps/boogie_dualrectifier.pdf`. The `switches` table in `gx_rectifier.cpp` follows its switching table (LDR numbers) and `mode_names`; `rectifier_trims` in `gx_amp_design.cpp` matches the mode levels.
+- A cleaner redraw of the preamp gives 220k treble pots and 100k for the treble rolloff resistor; the code keeps 250k and 10k.
+- Not modelled: effects loop, rectifier sag, Bold/Spongy, 6L6/EL34 choice, speaker impedance without feedback.
+- The head uses its own lettering, no maker's logo.
 
 ## Testing the GUI
 

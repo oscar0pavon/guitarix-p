@@ -1,0 +1,8 @@
+studio3d_head_recto.glb studio3d_knob_recto.glb
+gain GAIN 2.3600 -0.4500 -2.9800 0.9667
+rect_bass BASS 3.2500 -0.4500 -2.9800 0.9667
+rect_mid MID 4.1400 -0.4500 -2.9800 0.9667
+rect_treble TREBLE 5.0300 -0.4500 -2.9800 0.9667
+rect_master MASTER 5.9200 -0.4500 -2.9800 0.9667
+rect_presence PRESENCE 6.8100 -0.4500 -2.9800 0.9667
+output OUTPUT 7.7000 -0.4500 -2.9800 0.9667

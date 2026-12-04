@@ -152,6 +152,7 @@ TEXTURES = {"croc": croc, "brushed": brushed, "woven": weave, "tolex": tolex, "t
 #and the size of one tile in model units
 MATERIALS = {
     "tolex_croc": ("croc", (1.8, 1.8)),
+    "tolex_grain": ("tolex", (1.8, 1.8)),
     "plate_brushed": ("brushed", (4.0, 1.0)),
     "covering": (None, (1.8, 1.8)),
     "cloth": (None, (0.64, 0.64)),

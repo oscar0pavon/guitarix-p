@@ -96,6 +96,7 @@ public:
     InputMeter inputmeter;
     CabinetTrim cabinettrim;
     HighGainAmp highgain;
+    RectifierAmp rectifier;
     OscilloscopeAdapter oscilloscope;
     ConvolverMonoAdapter mono_convolver;
     ConvolverStereoAdapter stereo_convolver;

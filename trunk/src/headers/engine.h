@@ -120,6 +120,7 @@ using namespace std;
 #endif // GUITARIX_AS_PLUGIN
 #include "gx_internal_plugins.h"
 #include "gx_high_gain.h"
+#include "gx_rectifier.h"
 #include "gx_neural_plugins.h"
 #include "gx_preset.h"
 #include "gx_engine.h"

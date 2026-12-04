@@ -88,6 +88,12 @@ Also:
 - [ ] Model the bias shift when a grid draws current
 - [ ] Switches for tighter bass, less fizz and more mids
 
+## Rectifier amp
+- [ ] Judge the five modes by ear with a real guitar
+- [ ] Compare with a capture of a Rectifier
+- [ ] Rectifier sag (tube or silicon) and Bold/Spongy
+- [ ] Speaker impedance in the modes without feedback
+
 ## Sound
 - [ ] Judge the tube amps and the cabinets by ear with a real guitar
 - [ ] Find why an existing config still plays up to 2.4 dB quieter than a fresh one
