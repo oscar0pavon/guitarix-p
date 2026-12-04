@@ -16,4 +16,7 @@ int gx_amp_scene_knob_at(float x, float y);
 
 float gx_amp_scene_knob_position(int knob);
 
+/* Moves a knob ahead of the host's answer. */
+void gx_amp_scene_turn_knob(int knob, float position);
+
 #endif

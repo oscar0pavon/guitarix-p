@@ -31,13 +31,29 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import render_studio_art as art
 
-AMP = "rock"
-KNOBS_ON_PLATE = ("gain", "bass", "mid", "treble", "master", "presence", "depth")
-FIRST_KNOB_X, KNOB_SPACING, KNOB_Y, PLATE_Z = 192, 89, 298, 45
+KNOB_Y, PLATE_Z = 298, 45
+#first knob and the distance between knobs
+FULL_ROW, SIMPLE_ROW = (192, 89), (325, 115)
+#the knobs of each head, as in gx_knob_panel.cpp: the id the window knows and the name shown
+SIMPLE = (("gain", "GAIN"), ("bass", "BASS"), ("mid", "MID"), ("treble", "TREBLE"), ("output", "OUTPUT"))
+FULL = SIMPLE[:4] + (("master", "MASTER"), ("presence", "PRESENCE"), ("depth", "DEPTH"), ("output", "OUTPUT"))
+CAPTURE = SIMPLE[:4] + (("presence", "PRESENCE"), ("depth", "DEPTH"), ("output", "OUTPUT"))
+HIGH_GAIN = (("gain", "GAIN"), ("low", "LOW"), ("hg_mid", "MID"), ("high", "HIGH"), ("post", "POST"),
+             ("resonance", "RESONANCE"), ("hg_presence", "PRESENCE"), ("output", "OUTPUT"))
+#amp: look, knobs and their row
+AMPS = {
+    "clean": ("clean", SIMPLE, SIMPLE_ROW),
+    "blues": ("blues", FULL, FULL_ROW),
+    "rock": ("rock", FULL, FULL_ROW),
+    "metal": ("metal", FULL, FULL_ROW),
+    "nam": ("nam_black", CAPTURE, FULL_ROW),
+    "highgain": ("metal", HIGH_GAIN, FULL_ROW),
+    "rhythm": ("rhythm", HIGH_GAIN, FULL_ROW),
+}
 KNOB_RADIUS = 27
 KNOB_SCALE = KNOB_RADIUS / art.KNOB_RADIUS
 SCALE_DOTS, SCALE_RADIUS, DOT_RADIUS = 7, 1.34 * KNOB_RADIUS, KNOB_RADIUS / 13
-INK = (0.006, 0.005, 0.004)
+DARK_INK, LIGHT_INK = (0.006, 0.005, 0.004), (0.8, 0.76, 0.69)
 PRINT_Z = PLATE_Z + 0.3
 BEVEL_SEGMENTS = 2
 PANORAMA_W, PANORAMA_H = 256, 128
@@ -77,10 +93,6 @@ def export(path):
     print(path, len(bpy.context.object.data.vertices), "vertices")
 
 
-def knob_x(index):
-    return FIRST_KNOB_X + index * KNOB_SPACING
-
-
 def print_scale(x, ink):
     for dot in range(SCALE_DOTS):
         angle = art.START_ANGLE + art.SWEEP_ANGLE * dot / (SCALE_DOTS - 1)
@@ -90,32 +102,54 @@ def print_scale(x, ink):
         bpy.context.object.data.materials.append(ink)
 
 
-def print_faceplate():
-    ink = art.material("ink", INK, 0.6)
-    for index in range(len(KNOBS_ON_PLATE)):
-        print_scale(knob_x(index), ink)
+def knob_positions(amp):
+    _, knobs, (first, spacing) = AMPS[amp]
+    return [(name, label, first + index * spacing) for index, (name, label) in enumerate(knobs)]
 
 
-def export_head(path):
+def is_dark(color):
+    return sum(color) / 3 < 0.1
+
+
+def flatten_colors():
+    """glTF has no node colors: a color made by noise becomes the middle of its ramp."""
+    for mat in bpy.data.materials:
+        color = mat.node_tree.nodes["Principled BSDF"].inputs["Base Color"]
+        if color.is_linked:
+            ramp = color.links[0].from_node.color_ramp.elements
+            color.default_value = [sum(values) / len(ramp) for values in zip(*(e.color for e in ramp))]
+            mat.node_tree.links.remove(color.links[0])
+
+
+def export_head(path, look, amps):
     empty_scene()
-    art.build_head(art.STYLES[AMP])
-    print_faceplate()
+    style = {**art.STYLES, **art.NAM_STYLES}[look]
+    #build_head compares with the clean style itself to add its wood
+    art.build_head(style)
+    ink = art.material("ink", LIGHT_INK if is_dark(style["plate"]) else DARK_INK, 0.6)
+    for x in sorted({x for amp in amps for _, _, x in knob_positions(amp)}):
+        print_scale(x, ink)
+    flatten_colors()
     export(path)
 
 
-def export_knob(path):
+def export_knob(path, look):
     empty_scene()
-    if AMP in art.KNOBS:
-        art.build_dot_knob(0, art.KNOBS[AMP])
+    key = "nam" if look.startswith("nam") else look
+    if key in art.KNOBS:
+        art.build_dot_knob(0, art.KNOBS[key])
     else:
         art.build_pointer_knob(0)
+    flatten_colors()
     export(path)
 
 
-def write_layout(path):
+def write_layout(path, amp):
+    look = AMPS[amp][0]
     with open(path, "w") as layout:
-        for index, name in enumerate(KNOBS_ON_PLATE):
-            layout.write(f"{name} {knob_x(index) * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
+        layout.write(f"studio3d_head_{look}.glb studio3d_knob_{look}.glb\n")
+        for name, label, x in knob_positions(amp):
+            layout.write(f"{name} {label} {x * art.UNIT:.4f} {-PLATE_Z * art.UNIT:.4f} {-KNOB_Y * art.UNIT:.4f} {KNOB_SCALE:.4f}\n")
 
 
 def write_panorama(path):
@@ -140,9 +174,12 @@ def write_panorama(path):
 
 def main():
     output = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-    export_head(os.path.join(output, f"studio3d_head_{AMP}.glb"))
-    export_knob(os.path.join(output, f"studio3d_knob_{AMP}.glb"))
-    write_layout(os.path.join(output, f"studio3d_{AMP}.layout"))
+    for look in dict.fromkeys(look for look, _, _ in AMPS.values()):
+        amps = [amp for amp in AMPS if AMPS[amp][0] == look]
+        export_head(os.path.join(output, f"studio3d_head_{look}.glb"), look, amps)
+        export_knob(os.path.join(output, f"studio3d_knob_{look}.glb"), look)
+    for amp in AMPS:
+        write_layout(os.path.join(output, f"studio3d_{amp}.layout"), amp)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
 
 

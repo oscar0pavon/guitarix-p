@@ -9,7 +9,7 @@
 #include "gx_knob_input.h"
 
 //the vertices of the models are kept in the engine's arena
-enum { ENGINE_MEMORY = 64 * 1024 * 1024, FRAME_MICROSECONDS = 16000 };
+enum { ENGINE_MEMORY = 128 * 1024 * 1024, FRAME_MICROSECONDS = 16000 };
 
 static atomic_bool close_requested;
 static const char *art;

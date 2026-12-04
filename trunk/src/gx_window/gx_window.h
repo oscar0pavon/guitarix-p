@@ -1,6 +1,8 @@
 #ifndef GX_WINDOW_H
 #define GX_WINDOW_H
 
+#include <stdbool.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,23 +18,38 @@ enum GxKnobName {
   GX_KNOB_MASTER,
   GX_KNOB_PRESENCE,
   GX_KNOB_DEPTH,
+  GX_KNOB_OUTPUT,
+  //of the High Gain engine
+  GX_KNOB_LOW,
+  GX_KNOB_HG_MID,
+  GX_KNOB_HIGH,
+  GX_KNOB_POST,
+  GX_KNOB_RESONANCE,
+  GX_KNOB_HG_PRESENCE,
   GX_KNOB_COUNT
 };
 
-/* What the window asks of its host. Both are called from a thread of the
+//the amps, in the order of amp_designs
+enum { GX_AMP_COUNT = 7 };
+
+/* What the window asks of its host. All are called from a thread of the
  * window. position runs from 0 to 1. */
 typedef struct GxWindowHost {
   void *context;
   void (*turn)(void *context, enum GxKnobName knob, float position);
   void (*reset)(void *context, enum GxKnobName knob);
+  void (*select)(void *context, int amp);
 } GxWindowHost;
 
 /* Opens the window and returns once it is closed. art_directory holds the
  * exported models. */
 void gx_window_run(const char *art_directory, GxWindowHost host);
 
-/* Both are safe to call from any thread. */
-void gx_window_show_knob(enum GxKnobName knob, float position);
+/* All are safe to call from any thread. value is what a turned knob reads, and a
+ * disabled one is drawn dimmed. */
+void gx_window_show_knob(enum GxKnobName knob, float position, float value);
+void gx_window_enable_knob(enum GxKnobName knob, bool enabled);
+void gx_window_show_amp(int amp);
 void gx_window_close(void);
 
 #ifdef __cplusplus

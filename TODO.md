@@ -14,10 +14,14 @@ In this order:
 - [x] Gain and Master turn and control the engine
 - [ ] Play it with a real guitar
 - [x] Bass, Mid, Treble, Presence and Depth
-- [ ] Dim the knobs of a switched off tone stack or presence, and switch them by clicking the name
-- [ ] The head and knob bindings follow the selected amp (it always shows Classic Rock)
+- [x] Dim the knobs of a switched off tone stack or presence
+- [ ] Switch them by clicking the name
+- [x] Amp selector, the head and its knobs follow the selected amp
+- [ ] Top bar: input, gate, presets, output
+- [ ] Bright switch of Crystal Clean, power switch on the lamp
+- [ ] NAM: cabinet color, loading a capture and a cabinet impulse
 - [x] Knob labels and scale dots
-- [ ] Show the value while turning a knob
+- [x] Show the value while turning a knob
 - [ ] Bake textures and ambient occlusion, compare with the studio window render
 - [ ] Classic Rock cabinet
 - [ ] Interface to read and set parameters and read the meters

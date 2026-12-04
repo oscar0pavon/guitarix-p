@@ -25,25 +25,35 @@ namespace {
 
 struct Binding {
     const char *id;
+    const char *switch_id;
     float default_value;
 };
 
 const Binding bindings[GX_KNOB_COUNT] = {
-    {"ui.studio_gain",       0.5},
-    {"amp.tonestack.Bass",   0.5},
-    {"amp.tonestack.Middle", 0.5},
-    {"amp.tonestack.Treble", 0.5},
-    {"amp2.stage2.gain1",    -6.0},
-    {"con.Level",            1.0},
-    {"cab.bass",             0.0},
+    {"ui.studio_gain",       nullptr,                0.5},
+    {"amp.tonestack.Bass",   "amp.tonestack.on_off", 0.5},
+    {"amp.tonestack.Middle", "amp.tonestack.on_off", 0.5},
+    {"amp.tonestack.Treble", "amp.tonestack.on_off", 0.5},
+    {"amp2.stage2.gain1",    nullptr,                -6.0},
+    {"con.Level",            "con.on_off",           1.0},
+    {"cab.bass",             nullptr,                0.0},
+    {"ui.studio_output",     nullptr,                0.0},
+    {"highgain.low",         nullptr,                0.5},
+    {"highgain.mid",         nullptr,                0.5},
+    {"highgain.high",        nullptr,                0.9},
+    {"highgain.post",        nullptr,                0.3},
+    {"highgain.resonance",   nullptr,                0.5},
+    {"highgain.presence",    nullptr,                0.9},
 };
 
 const float no_turn = -1;
+const int no_amp = -1;
 
 } // namespace
 
 PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     : machine(machine_) {
+    selected = no_amp;
     requested.connect(sigc::mem_fun(*this, &PengineWindow::apply_requests));
     for (int i = 0; i < GX_KNOB_COUNT; ++i) {
         const GxKnobName knob = static_cast<GxKnobName>(i);
@@ -53,12 +63,25 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
             sigc::hide(sigc::bind(sigc::mem_fun(*this, &PengineWindow::show), knob)));
         show(knob);
     }
+    for (const char *id : {"amp.tonestack.on_off", "con.on_off"}) {
+        machine.signal_parameter_value<bool>(id).connect(
+            sigc::hide(sigc::mem_fun(*this, &PengineWindow::enable_knobs)));
+    }
+    for (const char *id : {"tube.select", gx_studio::amp_design_id}) {
+        machine.signal_parameter_value<int>(id).connect(
+            sigc::hide(sigc::mem_fun(*this, &PengineWindow::enable_knobs)));
+    }
+    enable_knobs();
+    machine.signal_parameter_value<int>(gx_studio::amp_design_id).connect(
+        sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_amp)));
+    show_amp();
     // quitting ends in _exit(), which skips destructors
     GxExit::get_instance().signal_exit().connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::close)));
 
     const std::string art = machine.get_options().get_builder_filepath("");
-    const GxWindowHost host = {this, &PengineWindow::turn, &PengineWindow::reset};
+    const GxWindowHost host = {this, &PengineWindow::turn, &PengineWindow::reset,
+                               &PengineWindow::select};
     thread = std::thread([art, host] { gx_window_run(art.c_str(), host); });
 }
 
@@ -85,7 +108,17 @@ void PengineWindow::reset(void *context, GxKnobName knob) {
     window.requested.emit();
 }
 
+void PengineWindow::select(void *context, int amp) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    window.selected = amp;
+    window.requested.emit();
+}
+
 void PengineWindow::apply_requests() {
+    const int amp = selected.exchange(no_amp);
+    if (amp != no_amp && amp != machine.get_parameter_value<int>(gx_studio::amp_design_id)) {
+        gx_studio::apply_design(machine, amp);
+    }
     for (int i = 0; i < GX_KNOB_COUNT; ++i) {
         const GxKnobName knob = static_cast<GxKnobName>(i);
         const float position = turns[i].exchange(no_turn);
@@ -111,12 +144,37 @@ void PengineWindow::set_value(GxKnobName knob, float value) {
     machine.set_parameter_value(bindings[knob].id, value);
     if (knob == GX_KNOB_GAIN) {
         gx_studio::apply_gain(machine);
+    } else if (knob == GX_KNOB_OUTPUT) {
+        gx_studio::match_level(machine);
     }
 }
 
 void PengineWindow::show(GxKnobName knob) {
     const gx_engine::Parameter& p = machine.get_parameter(bindings[knob].id);
     const float lower = p.getLowerAsFloat();
-    gx_window_show_knob(knob, (machine.get_parameter_value<float>(bindings[knob].id) - lower)
-                              / (p.getUpperAsFloat() - lower));
+    const float value = machine.get_parameter_value<float>(bindings[knob].id);
+    gx_window_show_knob(knob, (value - lower) / (p.getUpperAsFloat() - lower), value);
+}
+
+// as in the studio window: Gain needs a tube model, NAM or the High Gain amp
+bool PengineWindow::is_enabled(GxKnobName knob) const {
+    if (knob == GX_KNOB_GAIN) {
+        const gx_studio::AmpDesign& design = gx_studio::current_design(machine);
+        const int no_tubes = machine.get_parameter("tube.select").getUpperAsFloat();
+        return design.capture || design.high_gain ||
+            machine.get_parameter_value<int>("tube.select") != no_tubes;
+    }
+    const char *switch_id = bindings[knob].switch_id;
+    return !switch_id || machine.get_parameter_value<bool>(switch_id);
+}
+
+void PengineWindow::show_amp() {
+    gx_window_show_amp(machine.get_parameter_value<int>(gx_studio::amp_design_id));
+}
+
+void PengineWindow::enable_knobs() {
+    for (int i = 0; i < GX_KNOB_COUNT; ++i) {
+        const GxKnobName knob = static_cast<GxKnobName>(i);
+        gx_window_enable_knob(knob, is_enabled(knob));
+    }
 }

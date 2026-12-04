@@ -1,17 +1,23 @@
 #include "gx_knob_input.h"
 
+#include <stdatomic.h>
 #include <time.h>
 
 #include <pengine/input.h>
 
 #include "gx_amp_scene.h"
+#include "gx_amp_selector.h"
 
 #define DRAG_PIXELS 200.0f
 #define FINE_DRAG_PIXELS 1000.0f
 #define SCROLL_STEP 0.02f
 #define DOUBLE_CLICK_SECONDS 0.4
+//how long a scrolled knob still counts as being turned
+#define SCROLL_SECONDS 1.0
 
-static int dragged = -1;
+static atomic_int dragged = -1;
+static atomic_int scrolled = -1;
+static _Atomic double scroll_end;
 static float drag_position;
 static float last_y;
 
@@ -23,13 +29,19 @@ static double seconds_now(void) {
 
 static void turn(const GxWindowHost *host, int knob, float position) {
   position = position < 0 ? 0 : position > 1 ? 1 : position;
-  gx_window_show_knob(knob, position);
+  gx_amp_scene_turn_knob(knob, position);
   host->turn(host->context, knob, position);
 }
 
 static void press(const GxWindowHost *host) {
   static int last_knob = -1;
   static double last_press;
+
+  int amp = gx_amp_selector_at(mouse.x, mouse.y);
+  if (amp >= 0) {
+    host->select(host->context, amp);
+    return;
+  }
 
   int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);
   if (knob < 0)
@@ -60,6 +72,12 @@ static void drag(const GxWindowHost *host) {
   turn(host, dragged, drag_position);
 }
 
+int gx_knob_input_turning(void) {
+  if (dragged >= 0)
+    return dragged;
+  return seconds_now() < scroll_end ? scrolled : -1;
+}
+
 void gx_knob_input(const GxWindowHost *host) {
   static bool was_pressed;
   bool pressed = mouse.left.pressed;
@@ -74,9 +92,12 @@ void gx_knob_input(const GxWindowHost *host) {
 
   if (mouse.wheel != 0) {
     int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);
-    if (knob >= 0)
+    if (knob >= 0) {
+      scrolled = knob;
+      scroll_end = seconds_now() + SCROLL_SECONDS;
       turn(host, knob,
            gx_amp_scene_knob_position(knob) + mouse.wheel * SCROLL_STEP);
+    }
     mouse.wheel = 0;
   }
 }

@@ -1,6 +1,5 @@
 #include "gx_amp_scene.h"
 
-#include <ctype.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
@@ -20,15 +19,18 @@
 #include <pengine/renderer/uniform_buffer.h>
 #include <pengine/text.h>
 
+#include "gx_amp_selector.h"
+#include "gx_knob_input.h"
 #include "gx_window.h"
 
-enum { KNOBS_MAX = 16, SHADOW_SIZE = 2048 };
+enum { KNOBS_MAX = 8, SHADOW_SIZE = 2048 };
 
 #define KNOB_START_DEGREES 135.0f
 #define KNOB_SWEEP_DEGREES 270.0f
 #define FIELD_OF_VIEW_DEGREES 22.0f
 #define FRAMING_MARGIN 1.08f
 #define EXPOSURE 1.1f
+#define DIM_EXPOSURE 0.25f
 #define SUN_INTENSITY 5.0f
 
 //what the camera and the shadow cover, in the models' units
@@ -36,6 +38,8 @@ enum { KNOBS_MAX = 16, SHADOW_SIZE = 2048 };
 #define AMP_HEIGHT 4.1f
 static vec3 amp_centre = {4.8f, -0.4f, -2.0f};
 #define AMP_RADIUS 6.0f
+//how much taller than the amp the view is, to leave the selector room under it
+#define SELECTOR_ROOM 1.45f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -53,21 +57,51 @@ typedef struct Knob {
   int name;
 } Knob;
 
-static PModel head;
-static Knob knobs[KNOBS_MAX];
-static int knob_count;
+typedef struct Amp {
+  PModel head;
+  Knob knobs[KNOBS_MAX];
+  int knob_count;
+} Amp;
+
+static Amp amps[GX_AMP_COUNT];
+static atomic_int shown_amp;
+static bool loaded;
 static PShader shader;
 static PEnvironment lights;
+//what a disabled knob is lit by
+static PEnvironment dim_lights;
 static PShadowMap shadow;
 static char label_font[1024];
 static int label_pixels;
 
 static _Atomic float positions[GX_KNOB_COUNT];
 static const char *const knob_names[GX_KNOB_COUNT] = {
-    "gain", "bass", "mid", "treble", "master", "presence", "depth"};
+    "gain",   "bass",   "mid",       "treble",      "master",
+    "presence", "depth", "output",   "low",         "hg_mid",
+    "high",   "post",   "resonance", "hg_presence"};
 
-void gx_window_show_knob(enum GxKnobName knob, float position) {
+void gx_window_show_amp(int amp) { atomic_store(&shown_amp, amp); }
+
+static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
+
+static _Atomic float values[GX_KNOB_COUNT];
+static atomic_bool enabled[GX_KNOB_COUNT];
+
+void gx_window_show_knob(enum GxKnobName knob, float position, float value) {
   atomic_store(&positions[knob], position);
+  atomic_store(&values[knob], value);
+}
+
+void gx_window_enable_knob(enum GxKnobName knob, bool on) {
+  atomic_store(&enabled[knob], on);
+}
+
+void gx_amp_scene_turn_knob(int knob, float position) {
+  atomic_store(&positions[knob], position);
+}
+
+static bool is_enabled(const Knob *knob) {
+  return knob->name < 0 || atomic_load(&enabled[knob->name]);
 }
 
 float gx_amp_scene_knob_position(int knob) {
@@ -115,36 +149,58 @@ static bool load_model(PModel *model, const char *directory, const char *name) {
   return model->parts.count > 0;
 }
 
-static bool load_knobs(const char *directory) {
-  static PModel source;
-  if (!load_model(&source, directory, "studio3d_knob_rock.glb"))
-    return false;
+//the amps share models: a file is loaded once and instanced after that
+static bool place_model(PModel *model, const char *directory,
+                        const char *name) {
+  static struct {
+    char name[64];
+    PModel model;
+  } sources[2 * GX_AMP_COUNT];
+  static int source_count;
 
-  const char *path = art_path(directory, "studio3d_rock.layout");
+  for (int i = 0; i < source_count; i++)
+    if (strcmp(sources[i].name, name) == 0) {
+      pe_vk_model_instance(model, &sources[i].model);
+      return true;
+    }
+
+  if (!load_model(&sources[source_count].model, directory, name))
+    return false;
+  snprintf(sources[source_count].name, sizeof(sources->name), "%s", name);
+  pe_vk_model_instance(model, &sources[source_count++].model);
+  return true;
+}
+
+static bool load_amp(Amp *amp, const char *directory, const char *key) {
+  char layout_name[64];
+  snprintf(layout_name, sizeof(layout_name), "studio3d_%s.layout", key);
+  const char *path = art_path(directory, layout_name);
   FILE *layout = path ? fopen(path, "r") : NULL;
   if (!layout)
     return false;
 
-  char name[32];
+  char head_file[64], knob_file[64], name[32], label[32];
   vec3 position;
   float scale;
-  knob_count = 0;
-  while (knob_count < KNOBS_MAX &&
-         fscanf(layout, "%31s %f %f %f %f", name, &position[0], &position[1],
-                &position[2], &scale) == 5) {
-    Knob *knob = &knobs[knob_count++];
-    pe_vk_model_instance(&knob->model, &source);
+  bool ok = fscanf(layout, "%63s %63s", head_file, knob_file) == 2 &&
+            place_model(&amp->head, directory, head_file);
+
+  amp->knob_count = 0;
+  while (ok && amp->knob_count < KNOBS_MAX &&
+         fscanf(layout, "%31s %31s %f %f %f %f", name, label, &position[0],
+                &position[1], &position[2], &scale) == 6) {
+    Knob *knob = &amp->knobs[amp->knob_count++];
+    ok = place_model(&knob->model, directory, knob_file);
     glm_vec3_copy(position, knob->position);
     knob->scale = scale;
-    for (size_t i = 0; i <= strlen(name); i++)
-      knob->label[i] = toupper((unsigned char)name[i]);
+    snprintf(knob->label, sizeof(knob->label), "%s", label);
     knob->name = -1;
     for (int i = 0; i < GX_KNOB_COUNT; i++)
       if (strcmp(name, knob_names[i]) == 0)
         knob->name = i;
   }
   fclose(layout);
-  return knob_count > 0;
+  return ok && amp->knob_count > 0;
 }
 
 static void knob_matrix(const Knob *knob, mat4 out) {
@@ -162,7 +218,8 @@ static void camera_matrices(float width, float window_height, mat4 view,
                             mat4 projection) {
   float aspect = width / window_height;
   float half_tangent = tanf(glm_rad(FIELD_OF_VIEW_DEGREES) / 2);
-  float height = fmaxf(AMP_HEIGHT, AMP_WIDTH / aspect) * FRAMING_MARGIN;
+  float height =
+      fmaxf(AMP_HEIGHT * SELECTOR_ROOM, AMP_WIDTH / aspect) * FRAMING_MARGIN;
   float distance = height / 2 / half_tangent;
 
   vec3 eye = {amp_centre[0], amp_centre[1] - distance, amp_centre[2]};
@@ -184,8 +241,9 @@ int gx_amp_scene_knob_at(float x, float y) {
   camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  for (int i = 0; i < knob_count; i++) {
-    const Knob *knob = &knobs[i];
+  const Amp *amp = current_amp();
+  for (int i = 0; i < amp->knob_count; i++) {
+    const Knob *knob = &amp->knobs[i];
     if (knob->name < 0)
       continue;
 
@@ -204,7 +262,8 @@ int gx_amp_scene_knob_at(float x, float y) {
 }
 
 static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
-                       VkCommandBuffer command, uint32_t image_index) {
+                       const PEnvironment *environment, VkCommandBuffer command,
+                       uint32_t image_index) {
   PUniformBufferObject *ubo = &model->uniform_buffer_object;
   glm_mat4_copy(matrix, ubo->model);
   glm_mat4_copy(view, ubo->view);
@@ -215,32 +274,47 @@ static void draw_model(PModel *model, mat4 matrix, mat4 view, mat4 projection,
   ZERO(draw);
   draw.model = model;
   draw.layout = pe_vk_pipeline_layout_pbr_shadow;
-  draw.environment = lights.set;
+  draw.environment = environment->set;
   draw.shadow = shadow.set;
   draw.command_buffer = command;
   draw.image_index = image_index;
   pe_vk_draw_model(&draw);
 }
 
-static void draw_labels(PRenderTarget *target, mat4 view_projection,
+static void draw_labels(PRenderTarget *target, const Amp *amp,
+                        mat4 view_projection,
                         VkCommandBuffer command, uint32_t image_index) {
-  vec3 ink = {0.006f, 0.005f, 0.004f};
+  vec3 dark_ink = {0.006f, 0.005f, 0.004f}, faded_dark = {0.22f, 0.16f, 0.06f};
+  vec3 light_ink = {0.8f, 0.76f, 0.69f}, faded_light = {0.14f, 0.14f, 0.15f};
+  bool light = gx_amp_has_dark_plate(atomic_load(&shown_amp));
+  int turning = gx_knob_input_turning();
   pe_text_begin(command, target, image_index);
-  for (int i = 0; i < knob_count; i++) {
+  for (int i = 0; i < amp->knob_count; i++) {
     vec3 anchor;
-    glm_vec3_add(knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
+    glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
     vec2 point;
     window_point(view_projection, anchor, point);
-    pe_text_draw(knobs[i].label, ink,
-                 point[0] - pe_text_width(knobs[i].label) / 2, point[1]);
+
+    const Knob *knob = &amp->knobs[i];
+    char value[16];
+    const char *text = knob->label;
+    if (knob->name >= 0 && knob->name == turning) {
+      snprintf(value, sizeof(value), "%.2f", atomic_load(&values[turning]));
+      text = value;
+    }
+    float *ink = is_enabled(knob) ? (light ? light_ink : dark_ink)
+                                  : (light ? faded_light : faded_dark);
+    pe_text_draw(text, ink,
+                 point[0] - pe_text_width(text) / 2, point[1]);
   }
+  gx_amp_selector_draw(atomic_load(&shown_amp));
   pe_text_end();
 }
 
 //a glyph is rasterized at the size it is drawn at, so a window of another size
 //needs the font loaded again
 void gx_amp_scene_update(void) {
-  if (knob_count == 0)
+  if (!loaded)
     return;
 
   mat4 view, projection, view_projection;
@@ -248,9 +322,10 @@ void gx_amp_scene_update(void) {
   glm_mat4_mul(projection, view, view_projection);
 
   vec3 top;
-  glm_vec3_add(knobs[0].position, (vec3){0, 0, LABEL_HEIGHT}, top);
+  const Knob *first = &current_amp()->knobs[0];
+  glm_vec3_add((float *)first->position, (vec3){0, 0, LABEL_HEIGHT}, top);
   vec2 low, high;
-  window_point(view_projection, knobs[0].position, low);
+  window_point(view_projection, first->position, low);
   window_point(view_projection, top, high);
 
   int pixels = (int)lroundf(low[1] - high[1]);
@@ -269,17 +344,20 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   camera_matrices(target->extent.width, target->extent.height, view,
                   projection);
 
+  Amp *amp = current_amp();
   glm_mat4_identity(matrix);
-  draw_model(&head, matrix, view, projection, *command, image_index);
-  for (int i = 0; i < knob_count; i++) {
-    knob_matrix(&knobs[i], matrix);
-    draw_model(&knobs[i].model, matrix, view, projection, *command,
-               image_index);
+  draw_model(&amp->head, matrix, view, projection, &lights, *command,
+             image_index);
+  for (int i = 0; i < amp->knob_count; i++) {
+    Knob *knob = &amp->knobs[i];
+    knob_matrix(knob, matrix);
+    draw_model(&knob->model, matrix, view, projection,
+               is_enabled(knob) ? &lights : &dim_lights, *command, image_index);
   }
 
   mat4 view_projection;
   glm_mat4_mul(projection, view, view_projection);
-  draw_labels(target, view_projection, *command, image_index);
+  draw_labels(target, amp, view_projection, *command, image_index);
 }
 
 static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
@@ -287,17 +365,19 @@ static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
   mat4 matrix;
   pe_shadow_map_begin(&shadow, *command);
   glm_mat4_identity(matrix);
-  pe_shadow_map_draw(&shadow, *command, &head, matrix);
-  for (int i = 0; i < knob_count; i++) {
-    knob_matrix(&knobs[i], matrix);
-    pe_shadow_map_draw(&shadow, *command, &knobs[i].model, matrix);
+  Amp *amp = current_amp();
+  pe_shadow_map_draw(&shadow, *command, &amp->head, matrix);
+  for (int i = 0; i < amp->knob_count; i++) {
+    knob_matrix(&amp->knobs[i], matrix);
+    pe_shadow_map_draw(&shadow, *command, &amp->knobs[i].model, matrix);
   }
   pe_shadow_map_end(*command);
 }
 
 bool gx_amp_scene_load(const char *art_directory) {
   const char *path = art_path(art_directory, "studio3d_lights.hdr");
-  if (!path || !pe_environment_load(&lights, path, EXPOSURE, SUN_INTENSITY))
+  if (!path || !pe_environment_load(&lights, path, EXPOSURE, SUN_INTENSITY) ||
+      !pe_environment_load(&dim_lights, path, DIM_EXPOSURE, SUN_INTENSITY))
     return false;
 
   snprintf(label_font, sizeof(label_font), "%s/studio3d_label.ttf",
@@ -309,9 +389,10 @@ bool gx_amp_scene_load(const char *art_directory) {
                     AMP_RADIUS);
   create_shader();
 
-  if (!load_model(&head, art_directory, "studio3d_head_rock.glb") ||
-      !load_knobs(art_directory))
-    return false;
+  for (int i = 0; i < GX_AMP_COUNT; i++)
+    if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
+      return false;
+  loaded = true;
 
   pe_vk_draw_shadows = &cast_shadows;
   pe_vk_draw_scene = &draw_amp;

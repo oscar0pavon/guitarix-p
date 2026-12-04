@@ -8,4 +8,7 @@
  * of input events. */
 void gx_knob_input(const GxWindowHost *host);
 
+/* The knob being turned, or -1. Safe to call from any thread. */
+int gx_knob_input_turning(void);
+
 #endif
