@@ -57,11 +57,15 @@ private:
     Gtk::Label model_label;
     Gtk::ComboBoxText model_box;
     Gtk::Label replacement_label;
+    Gtk::Box cabinet_bar;
+    Gtk::Label cabinet_label;
+    Gtk::ComboBoxText cabinet_box;
+    Gtk::Label color_label;
+    Gtk::ComboBoxText color_box;
     AmpStack amp_stack;
     std::vector<std::pair<gx_system::PresetFileGui*, Glib::ustring>> presets;
     sigc::connection preset_changed;
     sigc::connection mute_toggled;
-    sigc::connection model_changed;
     sigc::signal<void> classic_view;
 
     void load_style();
@@ -70,8 +74,8 @@ private:
     void choose_amp(int index);
     void show_current_amp();
     void build_model_bar();
-    void on_model_chosen();
-    void show_current_model();
+    void bind_choice(Gtk::ComboBoxText& box, const char *id);
+    void build_cabinet_bar();
     bool show_replacements();
     void fill_presets();
     void show_current_preset();

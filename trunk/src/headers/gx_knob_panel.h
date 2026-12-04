@@ -65,10 +65,13 @@ public:
     explicit AmpStack(gx_engine::GxMachineBase& machine);
 
 private:
-    Cairo::RefPtr<Cairo::ImageSurface> artwork;
+    Cairo::RefPtr<Cairo::ImageSurface> head;
+    Cairo::RefPtr<Cairo::ImageSurface> front;
+    Cairo::RefPtr<Cairo::ImageSurface> speakers;
     ParameterKnob *gain_knob;
 
     void show_design();
+    void show_cabinet();
     void show_gain_availability();
     bool is_powered() const;
     void toggle_power();

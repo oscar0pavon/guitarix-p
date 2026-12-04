@@ -44,10 +44,19 @@ struct AmpDesign {
     Color lamp;
 };
 
+struct CabinetColor {
+    const char *name;
+    const char *key;
+};
+
 extern const char *const amp_design_id;
+extern const char *const cabinet_color_id;
+extern const std::vector<CabinetColor> cabinet_colors;
 extern const std::vector<AmpDesign> amp_designs;
 
-std::string artwork_name(const AmpDesign& design);
+std::string head_artwork(const AmpDesign& design);
+std::string front_artwork(gx_engine::GxMachineBase& machine);
+std::string speaker_artwork(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);
 void apply_design(gx_engine::GxMachineBase& machine, int index);
 std::string active_replacements(gx_engine::GxMachineBase& machine);

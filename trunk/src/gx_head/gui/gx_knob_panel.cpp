@@ -169,6 +169,11 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
     machine.signal_parameter_value<int>(amp_design_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpStack::show_design)));
     show_design();
+    for (const char *id : {"cab.select", cabinet_color_id}) {
+        machine.signal_parameter_value<int>(id).connect(
+            sigc::hide(sigc::mem_fun(*this, &AmpStack::show_cabinet)));
+    }
+    show_cabinet();
     for (const char *id : power_switches) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &AmpStack::refresh)));
@@ -177,8 +182,14 @@ AmpStack::AmpStack(gx_engine::GxMachineBase& machine_)
 
 void AmpStack::show_design() {
     const AmpDesign& design = current_design(machine);
-    artwork = load_art(machine, artwork_name(design));
+    head = load_art(machine, head_artwork(design));
     set_ink(design.ink);
+    refresh();
+}
+
+void AmpStack::show_cabinet() {
+    front = load_art(machine, front_artwork(machine));
+    speakers = load_art(machine, speaker_artwork(machine));
     refresh();
 }
 
@@ -210,8 +221,10 @@ bool AmpStack::on_canvas_click(double x, double y) {
 void AmpStack::draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {
     cr->save();
     cr->scale(artwork_scale, artwork_scale);
-    cr->set_source(artwork, 0, 0);
-    cr->paint();
+    for (const auto& layer : {speakers, front, head}) {
+        cr->set_source(layer, 0, 0);
+        cr->paint();
+    }
     cr->restore();
 
     if (is_powered()) {

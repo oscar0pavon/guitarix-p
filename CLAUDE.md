@@ -28,7 +28,7 @@ All commands run from `trunk/`.
 - `gx_main_window.cpp` opens the studio window. The classic window stays reachable from it.
 - A knob is bound to an engine parameter by its string ID (`KnobSpec`).
 - Knob and lamp positions in `gx_knob_panel.cpp` must match the coordinates in the render script.
-- A new amp needs an entry in `amp_designs`, a style with the same key in the render script and a higher upper limit for `ui.studio_amp` in `machine.cpp`.
+- A new amp needs an entry in `amp_designs`, a style with the same key in the render script, a cabinet color and higher upper limits for `ui.studio_amp` and `ui.studio_cabinet_color` in `machine.cpp`.
 - New source files and artwork are listed in `src/gx_head/wscript`.
 
 Render the artwork after editing the script:

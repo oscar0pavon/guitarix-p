@@ -65,6 +65,9 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
       amp_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
       model_label("Tubes"),
+      cabinet_bar(Gtk::ORIENTATION_HORIZONTAL, 8),
+      cabinet_label("Cabinet"),
+      color_label("Color"),
       amp_stack(machine_) {
     set_name("studio");
     set_title(product_name);
@@ -73,10 +76,12 @@ StudioWindow::StudioWindow(gx_engine::GxMachineBase& machine_)
     build_top_bar();
     build_amp_bar();
     build_model_bar();
+    build_cabinet_bar();
 
     layout.pack_start(top_bar, Gtk::PACK_SHRINK);
     layout.pack_start(amp_bar, Gtk::PACK_SHRINK);
     layout.pack_start(model_bar, Gtk::PACK_SHRINK);
+    layout.pack_start(cabinet_bar, Gtk::PACK_SHRINK, 6);
     layout.pack_start(amp_stack, Gtk::PACK_EXPAND_WIDGET);
     add(layout);
 
@@ -138,7 +143,7 @@ void StudioWindow::build_amp_bar() {
     amp_bar.set_halign(Gtk::ALIGN_CENTER);
     for (const AmpDesign& design : amp_designs) {
         auto artwork = Gdk::Pixbuf::create_from_file(
-            machine.get_options().get_builder_filepath(artwork_name(design)));
+            machine.get_options().get_builder_filepath(head_artwork(design)));
         auto head = Gdk::Pixbuf::create_subpixbuf(artwork, 80, 0, 1840, 722);
         auto image = Gtk::manage(new Gtk::Image(
             head->scale_simple(150, 59, Gdk::INTERP_BILINEAR)));
@@ -190,21 +195,34 @@ void StudioWindow::build_model_bar() {
     Glib::signal_timeout().connect(
         sigc::mem_fun(*this, &StudioWindow::show_replacements), 500);
 
-    show_current_model();
-    model_changed = model_box.signal_changed().connect(
-        sigc::mem_fun(*this, &StudioWindow::on_model_chosen));
-    machine.signal_parameter_value<int>(model_id).connect(
-        sigc::hide(sigc::mem_fun(*this, &StudioWindow::show_current_model)));
+    bind_choice(model_box, model_id);
 }
 
-void StudioWindow::on_model_chosen() {
-    machine.set_parameter_value(model_id, model_box.get_active_row_number());
+void StudioWindow::build_cabinet_bar() {
+    const value_pair *names = machine.get_parameter("cab.select").getValueNames();
+    for (const value_pair *name = names; name->value_id; ++name) {
+        cabinet_box.append(gx_engine::Parameter::value_label(*name));
+    }
+    for (const CabinetColor& color : cabinet_colors) {
+        color_box.append(color.name);
+    }
+    cabinet_bar.set_halign(Gtk::ALIGN_CENTER);
+    cabinet_bar.pack_start(cabinet_label, Gtk::PACK_SHRINK);
+    cabinet_bar.pack_start(cabinet_box, Gtk::PACK_SHRINK);
+    cabinet_bar.pack_start(color_label, Gtk::PACK_SHRINK, 8);
+    cabinet_bar.pack_start(color_box, Gtk::PACK_SHRINK);
+    bind_choice(cabinet_box, "cab.select");
+    bind_choice(color_box, cabinet_color_id);
 }
 
-void StudioWindow::show_current_model() {
-    model_changed.block();
-    model_box.set_active(machine.get_parameter_value<int>(model_id));
-    model_changed.unblock();
+void StudioWindow::bind_choice(Gtk::ComboBoxText& box, const char *id) {
+    box.set_active(machine.get_parameter_value<int>(id));
+    box.signal_changed().connect([this, &box, id]() {
+        machine.set_parameter_value(id, box.get_active_row_number());
+    });
+    machine.signal_parameter_value<int>(id).connect([&box](int value) {
+        box.set_active(value);
+    });
 }
 
 bool StudioWindow::show_replacements() {

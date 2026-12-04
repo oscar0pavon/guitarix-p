@@ -16,7 +16,7 @@
 
 """Renders the studio window artwork.
 
-blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|clean|blues|rock|metal]...
+blender -b -P tools/render_studio_art.py -- OUTPUT_DIR [knob|head|front|speakers]...
 
 Coordinates are those of the window canvas: x to the right, y downwards.
 """
@@ -213,11 +213,11 @@ def cabinet_shell(x1, y1, x2, y2, depth, window, tolex, piping, chrome, dark):
             corner_protector(x, y, dx, dy, depth - 1, chrome, dark)
 
 
-def weave(x1, y1, x2, y2, z, pitch, mat_a, mat_b):
+def weave(x1, y1, x2, y2, z, pitch, mat_a, mat_b, thickness=0.2):
     for index, y in enumerate(np.arange(y1, y2, pitch)):
-        tube([(x1, y, z + (index % 2)), (x2, y, z + (index % 2))], pitch * 0.2, mat_a)
+        tube([(x1, y, z + (index % 2)), (x2, y, z + (index % 2))], pitch * thickness, mat_a)
     for index, x in enumerate(np.arange(x1, x2, pitch)):
-        tube([(x, y1, z + 1 - (index % 2)), (x, y2, z + 1 - (index % 2))], pitch * 0.2, mat_b)
+        tube([(x, y1, z + 1 - (index % 2)), (x, y2, z + 1 - (index % 2))], pitch * thickness, mat_b)
 
 
 def speaker(x, y, radius, paper, rubber, chrome, dark):
@@ -283,25 +283,31 @@ STYLES = {
 }
 
 
-def build_amp(style):
-    tolex = tweed_material() if style["covering"] is None else tolex_material(style["covering"])
-    piping = material("piping", style["piping"], 0.35)
-    chrome = material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0)
-    dark = material("dark", (0.008, 0.008, 0.008), 0.7)
-    rubber = material("rubber", (0.015, 0.015, 0.015), 0.35)
+def materials(style):
+    return dict(
+        covering=tweed_material() if style["covering"] is None else tolex_material(style["covering"]),
+        piping=material("piping", style["piping"], 0.35),
+        chrome=material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0),
+        dark=material("dark", (0.008, 0.008, 0.008), 0.7),
+        rubber=material("rubber", (0.015, 0.015, 0.015), 0.35),
+        cloth=material("cloth", style["cloth"] or (0.05, 0.05, 0.05), 0.8),
+        thread=material("thread", style["thread"], 0.7),
+    )
+
+
+def build_head(style):
+    m = materials(style)
+    chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
     plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
-    cloth = material("cloth", style["cloth"] or (0.05, 0.05, 0.05), 0.8)
-    thread = material("thread", style["thread"], 0.7)
-    paper = material("paper", (0.045, 0.04, 0.035), 0.8)
     jewel = material("jewel", style["jewel"], 0.08)
 
-    cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), tolex, piping, chrome, dark)
+    cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), m["covering"], m["piping"], chrome, dark)
     box(70, 58, 930, 224, -60, -12, dark)
     if style["cloth"] is None:
         glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
         hex_mesh(75, 62, 925, 220, -2, 9, material("steel", (0.03, 0.03, 0.033), 0.35, 1.0))
     else:
-        weave(75, 62, 925, 220, -2, 6, cloth, thread)
+        weave(75, 62, 925, 220, -2, 6, m["cloth"], m["thread"])
     text("Guitarix", 500, 128, 14, 88, chrome)
     box(405, 174, 595, 204, 2, 10, dark, bevel=3)
     text(style["name"], 500, 189, 11, 17, chrome)
@@ -320,18 +326,40 @@ def build_amp(style):
         box(x - 22, 18, x + 22, 36, 0, 22, chrome, bevel=5)
     tube([(390, 24, 18), (420, 8, 28), (500, 6, 30), (580, 8, 28), (610, 24, 18)], 9, rubber)
 
-    cabinet_shell(20, 366, 980, 760, 30, (62, 408, 938, 718), tolex, piping, chrome, dark)
-    box(55, 400, 945, 726, -90, -70, dark)
-    for x in (285, 715):
-        speaker(x, 563, 135, paper, rubber, chrome, dark)
-    weave(62, 408, 938, 718, 0, 7, thread, thread)
-    text("Guitarix", 500, 739, 33, 30, chrome)
-    for x in (110, 890):
-        box(x - 35, 756, x + 35, 776, -40, 10, rubber, bevel=6)
-
     cylinder(125, 276, 58, 96, 12, chrome, bevel=3)
     cylinder(125, 276, 94, 108, 8, rubber, bevel=3)
     tube([(125, 276, 104), (122, 300, 112), (100, 350, 92), (55, 384, 62), (-30, 396, 50)], 7, rubber)
+
+
+def build_front(style):
+    m = materials(style)
+    cabinet_shell(20, 366, 980, 760, 30, (62, 408, 938, 718), m["covering"], m["piping"], m["chrome"], m["dark"])
+    cloth = m["thread"] if style["cloth"] is None else m["cloth"]
+    weave(62, 408, 938, 718, 0, 9, cloth, m["thread"], thickness=0.11)
+    text("Guitarix", 500, 739, 33, 30, m["chrome"])
+    for x in (110, 890):
+        box(x - 35, 756, x + 35, 776, -40, 10, m["rubber"], bevel=6)
+
+
+SPEAKERS = {
+    "1x12": (135, [(500, 563)]),
+    "2x10": (112, [(320, 563), (680, 563)]),
+    "2x12": (140, [(285, 563), (715, 563)]),
+    "4x10": (98, [(178, 563), (393, 563), (607, 563), (822, 563)]),
+    "4x12": (70, [(355, 485), (645, 485), (355, 641), (645, 641)]),
+}
+
+
+def build_speakers(layout):
+    radius, positions = SPEAKERS[layout]
+    chrome = material("chrome", (0.72, 0.72, 0.74), 0.3, 1.0)
+    dark = material("dark", (0.008, 0.008, 0.008), 0.7)
+    baffle = material("baffle", (0.012, 0.012, 0.013), 0.8)
+    paper = material("paper", (0.11, 0.095, 0.075), 0.65)
+    rubber = material("rubber", (0.05, 0.05, 0.05), 0.3)
+    box(55, 400, 945, 726, -90, -70, baffle)
+    for x, y in positions:
+        speaker(x, y, radius, paper, rubber, chrome, dark)
 
 
 def build_knob():
@@ -395,17 +423,23 @@ def render_knob_strip(path):
     result.save()
 
 
+def render_canvas(path, build, argument):
+    scene = new_scene(CANVAS_W, CANVAS_H, 96)
+    build(argument)
+    render(scene, path)
+
+
 def main():
     arguments = sys.argv[sys.argv.index("--") + 1:]
     output = os.path.abspath(arguments[0])
-    wanted = arguments[1:] or ["knob", *STYLES]
-    for key, style in STYLES.items():
-        if key in wanted:
-            scene = new_scene(CANVAS_W, CANVAS_H, 96)
-            build_amp(style)
-            render(scene, os.path.join(output, f"studio_amp_{key}.png"))
+    wanted = arguments[1:] or ["knob", "head", "front", "speakers"]
     if "knob" in wanted:
         render_knob_strip(os.path.join(output, "studio_knob.png"))
+    for part, build, variants in (("head", build_head, STYLES), ("front", build_front, STYLES),
+                                  ("speakers", build_speakers, {key: key for key in SPEAKERS})):
+        if part in wanted:
+            for key, variant in variants.items():
+                render_canvas(os.path.join(output, f"studio_{part}_{key}.png"), build, variant)
 
 
 main()

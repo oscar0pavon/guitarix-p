@@ -42,6 +42,14 @@ const Replacement replacements[] = {
     {"Convolver",        "jconv_mono.on_off"},
 };
 
+const std::pair<const char*, const char*> speaker_layouts[] = {
+    {"4x12", "4x12"}, {"Marshall", "4x12"}, {"HighGain", "4x12"},
+    {"2x12", "2x12"}, {"Twin", "2x12"}, {"AC-30", "2x12"},
+    {"1x12", "1x12"}, {"Princeton", "1x12"}, {"A2", "1x12"},
+    {"4x10", "4x10"}, {"Bassman", "4x10"},
+    {"2x10", "2x10"},
+};
+
 void select(gx_engine::GxMachineBase& machine, const char *id, const std::string& value) {
     const value_pair *names = machine.get_parameter(id).getValueNames();
     for (int i = 0; names[i].value_id; ++i) {
@@ -56,6 +64,14 @@ void select(gx_engine::GxMachineBase& machine, const char *id, const std::string
 } // namespace
 
 const char *const amp_design_id = "ui.studio_amp";
+const char *const cabinet_color_id = "ui.studio_cabinet_color";
+
+const std::vector<CabinetColor> cabinet_colors = {
+    {"Silver", "clean"},
+    {"Tweed", "blues"},
+    {"Cream", "rock"},
+    {"Red", "metal"},
+};
 
 const std::vector<AmpDesign> amp_designs = {
     {"clean", "Crystal Clean", "6V6", "Twin Reverb", "Twin",
@@ -68,8 +84,25 @@ const std::vector<AmpDesign> amp_designs = {
      4, 0.55, 100, 0.35, 0.55, 0.70, 3.0, -17.4, true, light_ink, {1.0, 0.12, 0.06}},
 };
 
-std::string artwork_name(const AmpDesign& design) {
-    return std::string("studio_amp_") + design.key + ".png";
+std::string head_artwork(const AmpDesign& design) {
+    return std::string("studio_head_") + design.key + ".png";
+}
+
+std::string front_artwork(gx_engine::GxMachineBase& machine) {
+    const CabinetColor& color = cabinet_colors.at(machine.get_parameter_value<int>(cabinet_color_id));
+    return std::string("studio_front_") + color.key + ".png";
+}
+
+std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
+    const int index = machine.get_parameter_value<int>("cab.select");
+    const std::string model = machine.get_parameter("cab.select").getValueNames()[index].value_id;
+    std::string layout = "4x12";
+    for (const auto& entry : speaker_layouts) {
+        if (model == entry.first) {
+            layout = entry.second;
+        }
+    }
+    return "studio_speakers_" + layout + ".png";
 }
 
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine) {
@@ -104,6 +137,7 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     machine.set_parameter_value("con.on_off", true);
     machine.set_parameter_value("cab.on_off", true);
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);
+    machine.set_parameter_value(cabinet_color_id, index);
     machine.set_parameter_value(amp_design_id, index);
 }
 

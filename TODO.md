@@ -12,7 +12,8 @@
 - [ ] Find which old setting makes the amps clip with an existing config
 
 ## Studio window
-- [ ] Cabinet selector with Level, Bass and Treble (the cabinet is only a picture)
+- [ ] Cabinet Level, Bass and Treble knobs
+- [ ] Match the loudness of the cabinet models
 - [ ] Save presets
 - [ ] Keyboard shortcuts, including preset keys
 - [ ] MIDI learn on the knobs
