@@ -111,6 +111,8 @@ void select(gx_engine::GxMachineBase& machine, const char *id, const std::string
 
 const char *const amp_design_id = "ui.studio_amp";
 const char *const cabinet_color_id = "ui.studio_cabinet_color";
+const char *const studio_gain_id = "ui.studio_gain";
+const char *const studio_output_id = "ui.studio_output";
 
 const std::vector<CabinetColor> cabinet_colors = {
     {"Silver", "clean"},
@@ -121,13 +123,17 @@ const std::vector<CabinetColor> cabinet_colors = {
 
 const std::vector<AmpDesign> amp_designs = {
     {"clean", "Crystal Clean", "6V6", "Twin Reverb", "Twin",
-     -2, 0.00, 0, 0.50, 0.50, 0.60, 1.0, 2.3, false, dark_ink, {0.2, 0.45, 1.0}},
+     {-10, 6}, {0.0, 0.2}, 0.5, 0, 0.50, 0.50, 0.60, 1.0,
+     5.7, false, false, dark_ink, {0.2, 0.45, 1.0}},
     {"blues", "Vintage Blues", "pre 12AT7/ master 6V6", "Bassman", "Bassman",
-     -4, 0.25, 30, 0.55, 0.60, 0.55, 1.0, -3.2, false, dark_ink, {1.0, 0.55, 0.05}},
+     {-8, 12}, {0.1, 0.7}, 0.5, 60, 0.55, 0.60, 0.55, 1.0,
+     -6.7, false, true, dark_ink, {1.0, 0.55, 0.05}},
     {"rock", "Classic Rock", "pre 12ax7/ master 6V6", "JCM-800", "Marshall",
-     -8, 0.35, 60, 0.50, 0.65, 0.60, 1.5, -11.4, false, dark_ink, {1.0, 0.12, 0.06}},
-    {"metal", "Modern Metal", "pre 12ax7/ push-pull 6V6", "Mesa Boogie", "4x12",
-     4, 0.55, 100, 0.35, 0.55, 0.70, 3.0, -12.7, true, light_ink, {1.0, 0.12, 0.06}},
+     {-6, 12}, {0.3, 0.9}, 0.5, 100, 0.50, 0.65, 0.60, 1.5,
+     -29.5, false, true, dark_ink, {1.0, 0.12, 0.06}},
+    {"metal", "Modern Metal", "pre 12ax7/ master 6V6", "Mesa Boogie", "4x12",
+     {6, 20}, {0.6, 1.0}, 0.7, 100, 0.35, 0.55, 0.70, 3.0,
+     -43.7, true, true, light_ink, {1.0, 0.12, 0.06}},
 };
 
 std::string head_artwork(const AmpDesign& design) {
@@ -143,8 +149,17 @@ std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
     return std::string("studio_speakers_") + current_cabinet(machine).speakers + ".png";
 }
 
-void match_cabinet_level(gx_engine::GxMachineBase& machine) {
-    machine.set_parameter_value("cabinettrim.level", current_cabinet(machine).trim);
+void match_level(gx_engine::GxMachineBase& machine) {
+    machine.set_parameter_value("cabinettrim.level",
+                                current_cabinet(machine).trim + current_design(machine).level +
+                                machine.get_parameter_value<float>(studio_output_id));
+}
+
+void apply_gain(gx_engine::GxMachineBase& machine) {
+    const AmpDesign& design = current_design(machine);
+    const float position = machine.get_parameter_value<float>(studio_gain_id);
+    machine.set_parameter_value("amp2.stage1.Pregain", design.preamp.at(position));
+    machine.set_parameter_value("gxdistortion.drive", design.drive.at(position));
 }
 
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine) {
@@ -162,14 +177,14 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     select(machine, "cab.select", design.cabinet);
 
     const std::pair<const char*, float> knobs[] = {
-        {"amp2.stage1.Pregain", design.gain},
-        {"gxdistortion.drive", design.drive},
         {"gxdistortion.wet_dry", design.distortion_mix},
         {"amp.tonestack.Bass", design.bass},
         {"amp.tonestack.Middle", design.middle},
         {"amp.tonestack.Treble", design.treble},
         {"con.Level", design.presence},
-        {"amp2.stage2.gain1", design.master},
+        {"amp2.stage2.gain1", -6.0},
+        {studio_output_id, 0.0},
+        {studio_gain_id, design.gain},
     };
     for (const auto& knob : knobs) {
         machine.set_parameter_value(knob.first, knob.second);
@@ -180,6 +195,8 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);
     machine.set_parameter_value(cabinet_color_id, index);
     machine.set_parameter_value(amp_design_id, index);
+    apply_gain(machine);
+    match_level(machine);
 }
 
 std::string active_replacements(gx_engine::GxMachineBase& machine) {

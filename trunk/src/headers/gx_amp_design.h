@@ -25,21 +25,30 @@
 
 namespace gx_studio {
 
+struct Range {
+    float low;
+    float high;
+
+    float at(float position) const { return low + position * (high - low); }
+};
+
 struct AmpDesign {
     const char *key;
     const char *name;
     const char *tubes;
     const char *tonestack;
     const char *cabinet;
+    Range preamp;
+    Range drive;
     float gain;
-    float drive;
     float distortion_mix;
     float bass;
     float middle;
     float treble;
     float presence;
-    float master;
+    float level;
     bool noise_gate;
+    bool full_controls;
     Color ink;
     Color lamp;
 };
@@ -51,13 +60,16 @@ struct CabinetColor {
 
 extern const char *const amp_design_id;
 extern const char *const cabinet_color_id;
+extern const char *const studio_gain_id;
+extern const char *const studio_output_id;
 extern const std::vector<CabinetColor> cabinet_colors;
 extern const std::vector<AmpDesign> amp_designs;
 
 std::string head_artwork(const AmpDesign& design);
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
-void match_cabinet_level(gx_engine::GxMachineBase& machine);
+void match_level(gx_engine::GxMachineBase& machine);
+void apply_gain(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);
 void apply_design(gx_engine::GxMachineBase& machine, int index);
 std::string active_replacements(gx_engine::GxMachineBase& machine);

@@ -27,21 +27,23 @@ namespace gx_studio {
 
 class KnobPanel: public Gtk::DrawingArea {
 protected:
-    KnobPanel(gx_engine::GxMachineBase& machine, const Color& ink);
+    KnobPanel(gx_engine::GxMachineBase& machine, const std::string& knob_art,
+              const Color& ink, Label label_side);
 
     gx_engine::GxMachineBase& machine;
 
     ParameterKnob& add_knob(const KnobSpec& spec, double x, double y, double radius);
     void set_canvas(double width, double height);
     void refresh();
-    void set_ink(const Color& color);
+    void set_look(const std::string& knob_art, const Color& color);
 
     virtual void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) {}
     virtual bool on_canvas_click(double x, double y) { return false; }
 
 private:
     Color ink;
-    const Cairo::RefPtr<Cairo::ImageSurface> knob_frames;
+    const Label label_side;
+    Cairo::RefPtr<Cairo::ImageSurface> knob_frames;
     std::vector<std::unique_ptr<ParameterKnob>> knobs;
     KnobDrag drag;
     double canvas_width;
@@ -68,11 +70,15 @@ private:
     Cairo::RefPtr<Cairo::ImageSurface> head;
     Cairo::RefPtr<Cairo::ImageSurface> front;
     Cairo::RefPtr<Cairo::ImageSurface> speakers;
-    ParameterKnob *gain_knob;
+    std::vector<ParameterKnob*> head_knobs;
 
     void show_design();
     void show_cabinet();
     void show_gain_availability();
+    void follow_gain();
+    void follow_output();
+    bool is_bright() const;
+    void draw_bright_switch(const Cairo::RefPtr<Cairo::Context>& cr) const;
     bool is_powered() const;
     void toggle_power();
     void draw_background(const Cairo::RefPtr<Cairo::Context>& cr) override;

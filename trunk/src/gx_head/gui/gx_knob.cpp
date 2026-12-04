@@ -50,9 +50,10 @@ Cairo::RefPtr<Cairo::ImageSurface> load_art(gx_engine::GxMachineBase& machine,
 }
 
 ParameterKnob::ParameterKnob(gx_engine::GxMachineBase& machine_, const KnobSpec& spec_,
-                             const Cairo::RefPtr<Cairo::ImageSurface>& frames_, const Color& ink_)
+                             const Cairo::RefPtr<Cairo::ImageSurface>& frames_, const Color& ink_,
+                             Label label_side_)
     : machine(machine_), spec(spec_), frames(frames_), ink(ink_),
-      center_x(0), center_y(0), radius(1), available(true) {
+      label_side(label_side_), visible(true), center_x(0), center_y(0), radius(1), available(true) {
     machine.signal_parameter_value<float>(spec.id).connect(
         sigc::hide(sigc::mem_fun(*this, &ParameterKnob::emit_changed)));
     if (spec.switch_id) {
@@ -72,12 +73,14 @@ void ParameterKnob::place(double x, double y, double radius_) {
 }
 
 bool ParameterKnob::contains(double x, double y) const {
-    return std::hypot(x - center_x, y - center_y) <= radius;
+    return visible && std::hypot(x - center_x, y - center_y) <= radius;
 }
 
 bool ParameterKnob::label_contains(double x, double y) const {
-    return std::abs(x - center_x) <= 1.5 * radius &&
-        y > center_y + 1.3 * radius && y <= center_y + 2.1 * radius;
+    const double side = label_side == Label::above ? -1 : 1;
+    const double distance = side * (y - center_y);
+    return visible && std::abs(x - center_x) <= 1.5 * radius &&
+        distance > 1.4 * radius && distance <= 2.2 * radius;
 }
 
 bool ParameterKnob::is_module_on() const {
@@ -121,16 +124,14 @@ void ParameterKnob::set_position(double position_) {
     changed();
 }
 
-void ParameterKnob::draw_ticks(const Cairo::RefPtr<Cairo::Context>& cr, double alpha) const {
-    cr->set_line_width(radius / 15);
-    cr->set_line_cap(Cairo::LINE_CAP_ROUND);
+void ParameterKnob::draw_dots(const Cairo::RefPtr<Cairo::Context>& cr, double alpha) const {
     cr->set_source_rgba(ink.red, ink.green, ink.blue, alpha);
-    for (int tick = 0; tick <= 10; ++tick) {
-        const double a = start_angle + sweep_angle * tick / 10;
-        cr->move_to(center_x + 1.17 * radius * std::cos(a), center_y + 1.17 * radius * std::sin(a));
-        cr->line_to(center_x + 1.33 * radius * std::cos(a), center_y + 1.33 * radius * std::sin(a));
+    for (int dot = 0; dot <= 6; ++dot) {
+        const double a = start_angle + sweep_angle * dot / 6;
+        cr->arc(center_x + 1.34 * radius * std::cos(a), center_y + 1.34 * radius * std::sin(a),
+                radius / 13, 0, 2 * M_PI);
+        cr->fill();
     }
-    cr->stroke();
 }
 
 void ParameterKnob::draw_frame(const Cairo::RefPtr<Cairo::Context>& cr) const {
@@ -150,8 +151,11 @@ void ParameterKnob::draw_frame(const Cairo::RefPtr<Cairo::Context>& cr) const {
 }
 
 void ParameterKnob::draw(const Cairo::RefPtr<Cairo::Context>& cr, bool dragged) const {
+    if (!visible) {
+        return;
+    }
     const double alpha = is_enabled() ? 1.0 : 0.45;
-    draw_ticks(cr, alpha);
+    draw_dots(cr, alpha);
     draw_frame(cr);
 
     std::string text = spec.label;
@@ -161,7 +165,8 @@ void ParameterKnob::draw(const Cairo::RefPtr<Cairo::Context>& cr, bool dragged) 
         text = value;
     }
     cr->set_source_rgba(ink.red, ink.green, ink.blue, alpha);
-    centered_text(cr, text, center_x, center_y + 1.8 * radius, std::max(10.0, 0.42 * radius));
+    const double baseline = label_side == Label::above ? -1.65 : 1.95;
+    centered_text(cr, text, center_x, center_y + baseline * radius, std::max(10.0, 0.45 * radius));
 }
 
 bool KnobDrag::press(ParameterKnob& knob, const GdkEventButton& event) {

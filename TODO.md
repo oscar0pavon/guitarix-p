@@ -1,6 +1,13 @@
 # TODO
 
-## Next: Studio presets
+## Next: pedal board
+- [ ] Pedal board left of the amp, with a button to hide it
+- [ ] Overdrive pedal (Tube Screamer: Drive, Tone, Level)
+- [ ] Distortion pedal (Multi Band Distortion), needed because Classic Rock and Modern Metal are almost clean now
+- [ ] Later: compressor, chorus or phaser, delay and reverb
+- [ ] Match the levels again with the pedals on
+
+## Studio presets
 - [ ] Own `Studio` bank with one factory preset per amp
 - [ ] Save and Save As in the top bar
 - [ ] A preset holds amp, tubes, tone stack, cabinet, color, gate and knobs

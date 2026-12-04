@@ -25,6 +25,8 @@ namespace gx_engine { class GxMachineBase; }
 
 namespace gx_studio {
 
+enum class Label { above, below };
+
 struct KnobSpec {
     const char *label;
     const char *id;
@@ -41,7 +43,8 @@ struct Color {
 class ParameterKnob: public sigc::trackable {
 public:
     ParameterKnob(gx_engine::GxMachineBase& machine, const KnobSpec& spec,
-                  const Cairo::RefPtr<Cairo::ImageSurface>& frames, const Color& ink);
+                  const Cairo::RefPtr<Cairo::ImageSurface>& frames, const Color& ink,
+                  Label label_side);
 
     void place(double x, double y, double radius);
     void draw(const Cairo::RefPtr<Cairo::Context>& cr, bool dragged) const;
@@ -50,6 +53,8 @@ public:
     void toggle_module();
     void set_available(bool v);
     void set_ink(const Color& color) { ink = color; }
+    void set_frames(const Cairo::RefPtr<Cairo::ImageSurface>& art) { frames = art; }
+    void set_visible(bool v) { visible = v; }
     void reset();
     double position() const;
     void set_position(double position);
@@ -59,8 +64,10 @@ public:
 private:
     gx_engine::GxMachineBase& machine;
     const KnobSpec spec;
-    const Cairo::RefPtr<Cairo::ImageSurface> frames;
+    Cairo::RefPtr<Cairo::ImageSurface> frames;
     Color ink;
+    const Label label_side;
+    bool visible;
     double center_x;
     double center_y;
     double radius;
@@ -69,7 +76,7 @@ private:
 
     bool is_module_on() const;
     bool is_enabled() const;
-    void draw_ticks(const Cairo::RefPtr<Cairo::Context>& cr, double alpha) const;
+    void draw_dots(const Cairo::RefPtr<Cairo::Context>& cr, double alpha) const;
     void draw_frame(const Cairo::RefPtr<Cairo::Context>& cr) const;
     void emit_changed();
 };

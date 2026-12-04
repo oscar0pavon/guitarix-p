@@ -139,7 +139,7 @@ CabinetTrim::CabinetTrim()
 float CabinetTrim::decibels = 0;
 
 int CabinetTrim::regparam(const ParamReg& reg) {
-    reg.registerFloatVar("cabinettrim.level", "", "S", _("Cabinet level match"), &decibels, 0.0, -30.0, 30.0, 0.1, 0);
+    reg.registerFloatVar("cabinettrim.level", "", "S", _("Cabinet level match"), &decibels, 0.0, -80.0, 40.0, 0.1, 0);
     return 0;
 }
 

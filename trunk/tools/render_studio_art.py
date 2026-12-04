@@ -273,7 +273,7 @@ def tweed_material():
 
 STYLES = {
     "clean": dict(name="CRYSTAL CLEAN", covering=(0.012, 0.012, 0.014), piping=(0.5, 0.5, 0.52),
-                  plate=(0.62, 0.63, 0.66), cloth=(0.30, 0.31, 0.33), thread=(0.09, 0.09, 0.10), jewel=(0.01, 0.03, 0.18)),
+                  plate=(0.50, 0.42, 0.30), cloth=(0.30, 0.31, 0.33), thread=(0.09, 0.09, 0.10), jewel=(0.01, 0.03, 0.18)),
     "blues": dict(name="VINTAGE BLUES", covering=None, piping=(0.12, 0.06, 0.025),
                   plate=(0.55, 0.52, 0.45), cloth=(0.17, 0.07, 0.025), thread=(0.30, 0.17, 0.06), jewel=(0.2, 0.06, 0.002)),
     "rock": dict(name="CLASSIC ROCK", covering=(0.012, 0.012, 0.013), piping=(0.62, 0.56, 0.42),
@@ -312,23 +312,27 @@ def build_head(style):
     box(405, 174, 595, 204, 2, 10, dark, bevel=3)
     text(style["name"], 500, 189, 11, 17, chrome)
 
-    box(75, 236, 925, 330, 38, 45, plate, bevel=2)
+    box(62, 232, 938, 344, 38, 45, plate, bevel=2)
+    if style is STYLES["clean"]:
+        wood = add_noise(material("wood", (0.16, 0.07, 0.025), 0.35), 5, 0.2, (0.03, 3, 3),
+                         ((0.05, 0.018, 0.006), (0.24, 0.11, 0.04)))
+        box(62, 330, 938, 346, 44, 50, wood, bevel=3)
     for x in (88, 912):
-        for y in (248, 318):
+        for y in (244, 320 if style is STYLES["clean"] else 332):
             screw(x, y, 44, chrome, dark)
-    cylinder(125, 276, 44, 50, 19, chrome, bevel=2, vertices=6)
-    cylinder(125, 276, 50, 60, 13, chrome, bevel=3)
-    cylinder(875, 272, 44, 52, 17, chrome, bevel=3)
-    bpy.ops.mesh.primitive_uv_sphere_add(radius=12 * UNIT, location=at(875, 272, 52))
+    cylinder(110, 298, 44, 50, 19, chrome, bevel=2, vertices=6)
+    cylinder(110, 298, 50, 60, 13, chrome, bevel=3)
+    cylinder(887, 298, 44, 52, 17, chrome, bevel=3)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=12 * UNIT, location=at(887, 298, 52))
     finish(bpy.context.object, jewel)
 
     for x in (390, 610):
         box(x - 22, 18, x + 22, 36, 0, 22, chrome, bevel=5)
     tube([(390, 24, 18), (420, 8, 28), (500, 6, 30), (580, 8, 28), (610, 24, 18)], 9, rubber)
 
-    cylinder(125, 276, 58, 96, 12, chrome, bevel=3)
-    cylinder(125, 276, 94, 108, 8, rubber, bevel=3)
-    tube([(125, 276, 104), (122, 300, 112), (100, 350, 92), (55, 384, 62), (-30, 396, 50)], 7, rubber)
+    cylinder(110, 298, 58, 96, 12, chrome, bevel=3)
+    cylinder(110, 298, 94, 108, 8, rubber, bevel=3)
+    tube([(110, 298, 104), (106, 322, 112), (86, 362, 92), (45, 390, 62), (-30, 402, 50)], 7, rubber)
 
 
 def build_front(style):
@@ -362,15 +366,17 @@ def build_speakers(layout):
         speaker(x, y, radius, paper, rubber, chrome, dark)
 
 
-def build_knob():
+KNOBS = {
+    "clean": dict(skirt=(0.020, 0.012, 0.008), body=(0.62, 0.63, 0.66), metal=1.0, ridges=24),
+    "rock": dict(skirt=(0.006, 0.006, 0.007), body=(0.70, 0.68, 0.62), metal=1.0, ridges=24),
+    "metal": dict(skirt=(0.008, 0.008, 0.009), body=(0.010, 0.010, 0.012), metal=0.0, ridges=30),
+}
+
+
+def build_pointer_knob(center):
     bakelite = material("bakelite", (0.006, 0.006, 0.007), 0.22)
     aluminium = add_noise(material("aluminium", (0.78, 0.76, 0.72), 0.28, 1.0), 40, 0.12)
     white = material("white", (0.85, 0.83, 0.76), 0.4)
-    center = KNOB_CELL / 2
-
-    bpy.ops.mesh.primitive_plane_add(size=4 * KNOB_CELL * UNIT, location=at(center, center, 0))
-    bpy.context.object.is_shadow_catcher = True
-
     parts = [
         cylinder(center, center, 1, 7, KNOB_RADIUS, bakelite, bevel=3),
         cylinder(center, center, 7, 27, KNOB_RADIUS * 0.72, bakelite, bevel=4),
@@ -382,6 +388,30 @@ def build_knob():
         parts.append(cylinder(center + r * math.cos(a), center + r * math.sin(a), 7, 25, 2.2, bakelite))
     parts.append(box(center + 5, center - 1.6, center + KNOB_RADIUS * 0.96, center + 1.6, 6, 8.5, white, bevel=1))
     parts.append(box(center + 2, center - 1.3, center + KNOB_RADIUS * 0.46, center + 1.3, 29, 30.6, bakelite, bevel=0.5))
+    return parts
+
+
+def build_dot_knob(center, look):
+    skirt = material("skirt", look["skirt"], 0.3)
+    body = add_noise(material("body", look["body"], 0.3, look["metal"]), 40, 0.12)
+    dot = material("dot", (0.01, 0.01, 0.01) if look["metal"] else (0.9, 0.9, 0.88), 0.4)
+    parts = [
+        cylinder(center, center, 1, 22, KNOB_RADIUS * 0.94, skirt, bevel=3),
+        cylinder(center, center, 22, 29, KNOB_RADIUS * 0.68, body, bevel=2.5),
+        cylinder(center + KNOB_RADIUS * 0.43, center, 29, 30, KNOB_RADIUS * 0.12, dot, bevel=0.3),
+    ]
+    for index in range(look["ridges"]):
+        a = 2 * math.pi * index / look["ridges"]
+        r = KNOB_RADIUS * 0.93
+        parts.append(cylinder(center + r * math.cos(a), center + r * math.sin(a), 1, 20, 1.7, skirt))
+    return parts
+
+
+def build_knob(key):
+    center = KNOB_CELL / 2
+    bpy.ops.mesh.primitive_plane_add(size=4 * KNOB_CELL * UNIT, location=at(center, center, 0))
+    bpy.context.object.is_shadow_catcher = True
+    parts = build_dot_knob(center, KNOBS[key]) if key in KNOBS else build_pointer_knob(center)
 
     pivot = bpy.data.objects.new("pivot", None)
     pivot.location = at(center, center, 0)
@@ -400,9 +430,9 @@ def shadow_fade(size):
     return np.clip((edge - distance) / (edge - KNOB_RADIUS - 1), 0, 1).astype(np.float32)
 
 
-def render_knob_strip(path):
+def render_knob_strip(path, key):
     scene = new_scene(KNOB_CELL, KNOB_CELL, 48)
-    pivot = build_knob()
+    pivot = build_knob(key)
     size = KNOB_CELL * PIXELS_PER_UNIT
     strip = np.zeros((size, size * KNOB_FRAMES, 4), dtype=np.float32)
     with tempfile.TemporaryDirectory() as directory:
@@ -434,7 +464,8 @@ def main():
     output = os.path.abspath(arguments[0])
     wanted = arguments[1:] or ["knob", "head", "front", "speakers"]
     if "knob" in wanted:
-        render_knob_strip(os.path.join(output, "studio_knob.png"))
+        for key in STYLES:
+            render_knob_strip(os.path.join(output, f"studio_knob_{key}.png"), key)
     for part, build, variants in (("head", build_head, STYLES), ("front", build_front, STYLES),
                                   ("speakers", build_speakers, {key: key for key in SPEAKERS})):
         if part in wanted:
