@@ -88,6 +88,7 @@ void use_impulse(gx_engine::GxMachineBase& machine, bool on);
 const gx_engine::GxJConvSettings& impulse_settings(gx_engine::GxMachineBase& machine);
 std::string front_artwork(gx_engine::GxMachineBase& machine);
 std::string speaker_artwork(gx_engine::GxMachineBase& machine);
+bool takes_impulse(const AmpDesign& design);
 void match_level(gx_engine::GxMachineBase& machine);
 void apply_gain(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);

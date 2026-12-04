@@ -137,6 +137,16 @@ void select_high_gain(gx_engine::GxMachineBase& machine, const AmpDesign& design
     machine.set_parameter_value("highgain.on_off", true);
 }
 
+float unit_energy_gain(SndfileHandle file) {
+    std::vector<float> samples(file.frames() * file.channels());
+    file.readf(samples.data(), file.frames());
+    double energy = 0;
+    for (size_t i = 0; i < samples.size(); i += file.channels()) {
+        energy += samples[i] * samples[i];
+    }
+    return energy > 0 ? 1 / std::sqrt(energy) : 1;
+}
+
 } // namespace
 
 const char *const amp_design_id = "ui.studio_amp";
@@ -144,7 +154,7 @@ const char *const cabinet_color_id = "ui.studio_cabinet_color";
 const char *const studio_gain_id = "ui.studio_gain";
 const char *const nam_color_id = "ui.studio_nam_color";
 const char *const impulse_id = "ui.studio_impulse";
-const float impulse_trim = 0;
+const float impulse_trim = -8.6;
 const float thick_voicing_trim = 1.5;
 const float crunch_trim = -3;
 
@@ -260,7 +270,7 @@ void use_impulse(gx_engine::GxMachineBase& machine, bool on) {
 }
 
 void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path) {
-    const SndfileHandle file(path);
+    SndfileHandle file(path);
     if (!file || file.frames() < 2) {
         gx_print_warning("studio", "cannot read " + path);
         return;
@@ -272,7 +282,7 @@ void load_impulse(gx_engine::GxMachineBase& machine, const std::string& path) {
     settings.setOffset(0);
     settings.setDelay(0);
     settings.setLength(length);
-    settings.setGain(1);
+    settings.setGain(unit_energy_gain(file));
     settings.setGainCor(true);
     settings.setGainline(Gainline(ends, 2));
     convolver(machine).set(settings);
@@ -295,11 +305,15 @@ std::string speaker_artwork(gx_engine::GxMachineBase& machine) {
     return std::string("studio_speakers_") + current_cabinet(machine).speakers + ".png";
 }
 
+bool takes_impulse(const AmpDesign& design) {
+    return design.capture || design.high_gain;
+}
+
 void match_level(gx_engine::GxMachineBase& machine) {
     machine.set_parameter_value("cabinettrim.level",
                                 (machine.get_parameter_value<bool>("cab.on_off") ?
                                  current_cabinet(machine).trim : 0) +
-                                (current_design(machine).capture &&
+                                (takes_impulse(current_design(machine)) &&
                                  machine.get_parameter_value<bool>("jconv_mono.on_off") ?
                                  impulse_trim : 0) +
                                 channel_trim(machine) +
@@ -375,7 +389,7 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     machine.set_parameter_value("noise_gate.on_off", design.noise_gate);
     machine.set_parameter_value(amp_design_id, index);
     apply_gain(machine);
-    if (design.capture) {
+    if (takes_impulse(design)) {
         use_impulse(machine, machine.get_parameter_value<bool>(impulse_id));
     }
     match_level(machine);

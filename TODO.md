@@ -3,8 +3,8 @@
 ## Next
 In this order:
 1. [x] Play High Gain with a real guitar (sounds good)
-2. [ ] Test loading a cabinet impulse (`.wav`) in NAM Capture and match its level
-3. [ ] Offer the cabinet impulse on High Gain and the tube amps, not only NAM Capture
+2. [x] Test loading a cabinet impulse (`.wav`) and match its level
+3. [ ] Offer the cabinet impulse on the tube amps (High Gain, Combo Rhythm and NAM Capture have it)
 4. [ ] Bring High Gain closer to the capture, guided by step 1
 5. [ ] Studio presets with Save and Save As
 
@@ -21,6 +21,7 @@ In this order:
 - [ ] List only Studio presets in the studio window, old banks stay in Classic view
 
 ## High Gain amp
+- [ ] Judge Combo Rhythm (clean and crunch) by ear
 - [ ] It distorts less than the Gain 5 lead capture at the same input level
 - [ ] Judge the Thick voicing by ear
 - [ ] Own name and artwork (it reuses the Modern Metal artwork)

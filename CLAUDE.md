@@ -33,6 +33,7 @@ All commands run from `trunk/`.
 - The Gain and Output knobs use `ui.studio_gain` and `ui.studio_output`. The amp design maps them to engine parameters.
 - Knob and lamp positions in `gx_knob_panel.cpp` must match the coordinates in the render script.
 - The NAM amp (`capture` in `AmpDesign`) uses `nam_colors` instead of the cabinet colors and maps Gain to `nam.input`.
+- NAM Capture and the High Gain amps can load a cabinet impulse. `load_impulse` normalizes its energy and `impulse_trim` matches it to the built-in cabinets.
 - A new amp needs an entry in `amp_designs`, a style with the same key in the render script, a cabinet color and higher upper limits for `ui.studio_amp` and `ui.studio_cabinet_color` in `machine.cpp`.
 - New source files and artwork are listed in `src/gx_head/wscript`.
 
@@ -41,6 +42,8 @@ Render the artwork after editing the script:
 ```sh
 blender -b -P tools/render_studio_art.py -- src/gx_head/builder
 ```
+
+Name parts and amps to render only those, for example `-- src/gx_head/builder front rhythm`.
 
 ## Distortion
 

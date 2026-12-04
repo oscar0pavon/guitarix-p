@@ -353,9 +353,10 @@ void StudioWindow::show_capture_controls() {
     capture_button.set_visible(capture);
     capture_label.set_visible(capture);
     nam_color_box.set_visible(capture);
-    cabinet_check.set_visible(capture);
-    impulse_button.set_visible(capture);
-    impulse_check.set_visible(capture);
+    const bool impulses = takes_impulse(design);
+    cabinet_check.set_visible(impulses);
+    impulse_button.set_visible(impulses);
+    impulse_check.set_visible(impulses);
     show_replacements();
 }
 
