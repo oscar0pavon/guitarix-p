@@ -267,8 +267,10 @@ GxMachine::GxMachine(gx_system::CmdlineOptions& options_):
     // where the Gain and Output knobs of a gig were, see gx_gigs.cpp
     pmap.reg_non_midi_par("ui.gig_gain", (float*)0, true, 0.5, 0.0, 1.0, 0.01);
     pmap.reg_non_midi_par("ui.gig_output", (float*)0, true, 0.0, -20.0, 20.0, 0.1);
-    // the covering of the pengine window's cabinet, 0 for its own
+    // how the amp window's cabinet looks, 0 for its own
     pmap.reg_non_midi_par("ui.gig_cab_color", (int*)0, true, 0, 0, 6);
+    pmap.reg_non_midi_par("ui.gig_cab_covering", (int*)0, true, 0, 0, 4);
+    pmap.reg_non_midi_par("ui.gig_cab_cloth", (int*)0, true, 0, 0, 4);
     pmap.reg_non_midi_par("system.stick_tuner", (bool*)0, false);
     BoolParameter& mp = pmap.reg_par("system.midiout_tuner", "Tuner midi output",(bool*)0, false, false)->getBool();
     mp.signal_changed().connect(

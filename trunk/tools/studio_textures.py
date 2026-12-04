@@ -16,8 +16,8 @@
 
 """Tiling textures of the pengine window's models, and the way into their files.
 
-A texture is made from a height field and shared by the models that name its
-material. Colours are shades that the colour of the material multiplies.
+A texture is made from a height field. A model names it, or the window gives it
+to a cabinet. Colours are shades that the colour of the material multiplies.
 """
 import json
 import os
@@ -80,7 +80,7 @@ def croc(random):
     height = np.sqrt(1 - (1 - edge) ** 2) + 0.08 * pores
     color = 0.45 + 0.5 * edge ** 0.5 + 0.05 * pores
     rough = 0.62 - 0.3 * edge ** 0.5 + 0.08 * pores
-    return color, rough, height * 7
+    return color, rough, height * 4
 
 
 def brushed(random):
@@ -88,9 +88,9 @@ def brushed(random):
     width, height = 512, 256
     streaks = 0.6 * noise(random, width, height, 4, 256) + 0.4 * noise(random, width, height, 16, 128)
     wear = noise(random, width, height, 6, 3)
-    color = np.clip(0.3 + 1.0 * (streaks - 0.5) + 0.45 + 0.2 * (wear - 0.5), 0, 1)
-    rough = 0.2 + 0.35 * streaks + 0.15 * wear
-    return color, rough, streaks * 1.6
+    color = np.clip(0.8 + 0.4 * (streaks - 0.5) + 0.2 * (wear - 0.5), 0, 1)
+    rough = 0.35 + 0.2 * streaks + 0.1 * wear
+    return color, rough, streaks * 0.35
 
 
 def weave(random):
@@ -107,19 +107,59 @@ def weave(random):
     tone = np.where(horizontal > vertical, 1.0, 0.45)
     color = np.clip(tone * (0.3 + 0.7 * height), 0, 1)
     rough = 0.6 + 0.25 * fibres
-    return color, rough, height * 2.5
+    return color, 0.2 + rough, height * 1.6
 
 
-#material name: the texture, and the size of one tile in model units
+def tolex(random):
+    """A fine pebbled grain."""
+    size = 512
+    grain = 0.7 * noise(random, size, size, 90, 90) + 0.3 * noise(random, size, size, 180, 180)
+    pebbles = np.clip((grain - 0.35) / 0.3, 0, 1)
+    return 0.72 + 0.28 * pebbles, 0.72 - 0.18 * pebbles, pebbles * 1.1
+
+
+def tweed(random):
+    """Diagonal twill in lengths of lighter and darker thread."""
+    size, threads = 512, 48
+    u, v = grid(size, size)
+    twill = 0.5 + 0.5 * np.sin(2 * np.pi * threads * (u + v))
+    ends = noise(random, size, size, threads, 12)
+    fibres = noise(random, size, size, 160, 160)
+    color = np.clip(0.35 + 0.45 * ends + 0.25 * twill + 0.2 * (fibres - 0.5), 0, 1)
+    return color, 0.7 + 0.2 * fibres, (twill + 0.4 * fibres) * 1.8
+
+
+def vinyl(random):
+    """Smooth, with a trace of grain."""
+    size = 256
+    grain = noise(random, size, size, 80, 80)
+    return 0.92 + 0.08 * grain, 0.3 + 0.08 * grain, grain * 0.5
+
+
+def salt_and_pepper(random):
+    """The weave in threads of two shades."""
+    _, rough, height = weave(random)
+    flecks = noise(random, 256, 256, 32, 32)
+    color = np.where(flecks > 0.55, 1.0, 0.12) * np.clip(0.4 + 0.25 * height, 0, 1)
+    return color, rough, height
+
+
+#the order seeds them, so add at the end
+TEXTURES = {"croc": croc, "brushed": brushed, "woven": weave, "tolex": tolex, "tweed": tweed,
+            "vinyl": vinyl, "saltpepper": salt_and_pepper}
+
+#material name: the texture its file names, none when the window gives it one,
+#and the size of one tile in model units
 MATERIALS = {
-    "tolex_croc": (croc, (1.8, 1.8)),
-    "plate_brushed": (brushed, (4.0, 1.0)),
-    "cloth_woven": (weave, (0.64, 0.64)),
+    "tolex_croc": ("croc", (1.8, 1.8)),
+    "plate_brushed": ("brushed", (4.0, 1.0)),
+    "covering": (None, (1.8, 1.8)),
+    "cloth": (None, (0.64, 0.64)),
 }
 
 
-def file_name(material, kind):
-    return f"studio3d_tex_{material.split('_')[1]}_{kind}.png"
+def file_name(texture, kind):
+    return f"studio3d_tex_{texture}_{kind}.png"
 
 
 def tile_of(material_name):
@@ -128,7 +168,7 @@ def tile_of(material_name):
 
 
 def write_all(directory):
-    for seed, (name, (make, _)) in enumerate(MATERIALS.items()):
+    for seed, (name, make) in enumerate(TEXTURES.items()):
         color, rough, height = make(np.random.default_rng(seed + 1))
         #the height is in pixels; the normal leans away from where it rises
         slope_u = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / 2
@@ -164,13 +204,14 @@ def attach(path):
 
     for material in document["materials"]:
         name = material["name"].split(".")[0]
-        if name not in MATERIALS:
+        used = MATERIALS.get(name, (None,))[0]
+        if not used:
             continue
         pbr = material.setdefault("pbrMetallicRoughness", {})
         pbr["roughnessFactor"] = 1
-        pbr["baseColorTexture"] = texture(file_name(name, "color"))
-        pbr["metallicRoughnessTexture"] = texture(file_name(name, "rough"))
-        material["normalTexture"] = texture(file_name(name, "normal"))
+        pbr["baseColorTexture"] = texture(file_name(used, "color"))
+        pbr["metallicRoughnessTexture"] = texture(file_name(used, "rough"))
+        material["normalTexture"] = texture(file_name(used, "normal"))
     if not images:
         return
 

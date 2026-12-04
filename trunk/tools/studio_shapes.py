@@ -267,7 +267,7 @@ def build_head(style):
     chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
     textured = style.get("textured", False)
     if textured:
-        plate = material("plate_brushed", (0.22, 0.22, 0.235), 0.34, 1.0)
+        plate = material("plate_brushed", (0.07, 0.07, 0.078), 0.34, 1.0)
     else:
         plate = add_noise(material("plate", style["plate"], 0.34, 1.0), 3, 0.25, (0.04, 18, 18))
     jewel = material("jewel", style["jewel"], 0.08)

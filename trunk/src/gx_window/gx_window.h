@@ -57,9 +57,10 @@ typedef struct GxOption {
   char text[64];
 } GxOption;
 
-enum { GX_OPTIONS_MAX = 8 };
+enum { GX_OPTIONS_MAX = 12 };
 enum { GX_FILES_MAX = 512, GX_FILE_BYTES = 256 };
-enum { GX_CAB_COLORS = 7 };
+//each starts with the cabinet's own
+enum { GX_CAB_COLORS = 7, GX_CAB_COVERINGS = 5, GX_CAB_CLOTHS = 5 };
 
 //the built-in cabinets, in the order of cabinet_models
 enum { GX_CAB_COUNT = 12 };
@@ -115,8 +116,8 @@ void gx_window_show_options(const GxOption *options, int count,
 //opens the file list, a folder's name ending in "/". a NULL title closes it
 void gx_window_show_files(const char *title, const char *const *names,
                           int count);
-//0 is the cabinet's own covering
-void gx_window_show_cab_color(int color);
+//0 is the cabinet's own of each
+void gx_window_show_cab_finish(int color, int covering, int cloth);
 void gx_window_show_switches(bool powered, int bright);
 void gx_window_close(void);
 

@@ -179,32 +179,24 @@ def write_layout(path, amp):
 CAB_TOP, CAB_FRONT, CAB_FRAME, CAB_FOOT = 366, 30, 40, 18
 SLANT_DEGREES = 14
 WHITE = (0.65, 0.65, 0.62)
-#shape: width, height, covering, piping, cloth, thread, corner protectors
+#shape: width, height, corner protectors. gx_cab_materials.c covers them
 CABINETS = {
-    "slant": (950, 900, (0.009, 0.009, 0.010), WHITE, (0.016, 0.016, 0.017), (0.006, 0.006, 0.007), "black"),
-    "vertical": (640, 840, (0.62, 0.13, 0.003), (0.75, 0.62, 0.38), (0.52, 0.33, 0.12), (0.22, 0.12, 0.04), "black"),
-    "wide": (900, 580, (0.010, 0.010, 0.011), (0.05, 0.05, 0.055), (0.035, 0.035, 0.038), (0.010, 0.010, 0.011), "black"),
-    "small": (700, 560, (0.010, 0.010, 0.011), (0.45, 0.45, 0.47), (0.10, 0.10, 0.105), (0.020, 0.020, 0.022), "chrome"),
+    "slant": (950, 900, "black"),
+    "vertical": (640, 840, "black"),
+    "wide": (900, 580, "black"),
+    "small": (700, 560, "chrome"),
 }
-
-
-#the cabinets with textures so far
-TEXTURED_CABINETS = ("slant",)
 
 
 def cabinet_part(m, left, right, top, bottom, rails, cloth_top, cloth_bottom):
     """The sides, rails, cloth and piping of a cabinet front between top and bottom."""
     inner_left, inner_right = left + CAB_FRAME, right - CAB_FRAME
-    shell = art.rounded_box if m["textured"] else art.box
     for x1, x2 in ((left, inner_left), (inner_right, right)):
-        shell(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=16 if m["textured"] else 10)
+        art.rounded_box(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=16)
     for y1, y2 in rails:
-        shell(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        art.rounded_box(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
     art.box(inner_left, cloth_top, inner_right, cloth_bottom, -80, -8, m["dark"])
-    if m["textured"]:
-        art.box(inner_left, cloth_top, inner_right, cloth_bottom, -8, 0, m["cloth"], bevel=0)
-    else:
-        art.weave(inner_left, cloth_top, inner_right, cloth_bottom, 0, 8, m["cloth"], m["thread"], thickness=0.16)
+    art.box(inner_left, cloth_top, inner_right, cloth_bottom, -8, 0, m["cloth"], bevel=0)
     for x in (inner_left, inner_right):
         art.tube([(x, cloth_top, CAB_FRONT - 2), (x, cloth_bottom, CAB_FRONT - 2)], 3.5, m["piping"])
 
@@ -231,13 +223,10 @@ def badge(shape, m, y):
 
 
 def build_cabinet(shape):
-    width, height, covering, piping, cloth, thread, corners = CABINETS[shape]
-    textured = shape in TEXTURED_CABINETS
-    m = dict(textured=textured,
-             covering=art.croc_material(covering) if textured else art.tolex_material(covering),
-             piping=art.material("piping", piping, 0.35),
-             cloth=art.material("cloth_woven", tuple(3 * c for c in cloth), 0.8) if textured
-             else art.material("cloth", cloth, 0.8), thread=art.material("thread", thread, 0.7),
+    width, height, corners = CABINETS[shape]
+    #white, for the window to paint
+    m = dict(covering=art.material("covering", (1, 1, 1), 1), cloth=art.material("cloth", (1, 1, 1), 1),
+             piping=art.material("piping", (1, 1, 1), 0.35),
              chrome=art.material("chrome", (0.72, 0.72, 0.74), 0.18, 1.0),
              dark=art.material("dark", (0.008, 0.008, 0.008), 0.7))
     protector = m["chrome"] if corners == "chrome" else art.material("protector", (0.015, 0.015, 0.016), 0.35)
@@ -262,8 +251,7 @@ def build_cabinet(shape):
         cabinet_part(m, left, right, top, hinge, [(top, cloth_top)], cloth_top, hinge)
         badge(shape, m, top + height * 0.3)
     else:
-        shell = art.rounded_box if textured else art.box
-        shell(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        art.rounded_box(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
         badge(shape, m, top + height * (0.5 if shape != "small" else 0.3))
     piping_line(cloth_top)
     protect(top, 1)
@@ -274,30 +262,9 @@ def build_cabinet(shape):
         art.box(x - 30, bottom - 4, x + 30, bottom + CAB_FOOT, -50, 14, m["dark"], bevel=6)
 
 
-#the order of the colors in gx_pengine_window.cpp, after the cabinet's own
-CAB_COLORS = ("black", "white", "red", "blue", "green", "orange")
-
-
-#the piping goes with the covering: pengine draws a file of a single material
-#another way
-COVER_MATERIALS = ("tolex", "piping")
-
-
-def keep_covering(keep):
-    for obj in list(bpy.context.scene.objects):
-        covers = any(mat and mat.name.startswith(COVER_MATERIALS) for mat in getattr(obj.data, "materials", []))
-        if covers != keep:
-            bpy.data.objects.remove(obj)
-
-
-def export_cabinet(path, shape, covering=None):
-    """The cabinet without its covering and piping, or those with the covering in a color."""
+def export_cabinet(path, shape):
     empty_scene()
-    width, height, own, *rest = CABINETS[shape]
-    CABINETS[shape] = (width, height, covering or own, *rest)
     build_cabinet(shape)
-    CABINETS[shape] = (width, height, own, *rest)
-    keep_covering(covering is not None)
     flatten_colors()
     export(path)
 
@@ -370,9 +337,6 @@ def main():
         write_layout(os.path.join(output, f"studio3d_{amp}.layout"), amp)
     for shape in CABINETS:
         export_cabinet(os.path.join(output, f"studio3d_cab_{shape}.glb"), shape)
-        colors = [CABINETS[shape][2], *(art.NAM_COLORS[key] for key in CAB_COLORS)]
-        for index, color in enumerate(colors):
-            export_cabinet(os.path.join(output, f"studio3d_cover_{shape}_{index}.glb"), shape, color)
     export_knob(os.path.join(output, "studio3d_knob_pedal.glb"), "pedal")
     for index, key in enumerate(PEDALS):
         export_pedal(output, index, key)

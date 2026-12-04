@@ -22,6 +22,7 @@
 #include <pfonts/vulkan.h>
 
 #include "gx_amp_selector.h"
+#include "gx_cab_materials.h"
 #include "gx_faceplate.h"
 #include "gx_file_list.h"
 #include "gx_options.h"
@@ -114,11 +115,16 @@ static const float pedal_lamp[3] = {1.13f, -0.08f, -2.6f};
 static const float pedal_title[3] = {0.52f, 0, -3.38f};
 #define FOOTSWITCH_RADIUS 0.4f
 #define PEDAL_LAMP_RADIUS 0.09f
-static PModel covers[GX_CAB_SHAPES][GX_CAB_COLORS];
-static atomic_int cab_color;
+static atomic_int cab_color, cab_covering, cab_cloth;
 
-void gx_window_show_cab_color(int color) {
-  atomic_store(&cab_color, color >= 0 && color < GX_CAB_COLORS ? color : 0);
+static int choice_of(int choice, int count) {
+  return choice >= 0 && choice < count ? choice : 0;
+}
+
+void gx_window_show_cab_finish(int color, int covering, int cloth) {
+  atomic_store(&cab_color, choice_of(color, GX_CAB_COLORS));
+  atomic_store(&cab_covering, choice_of(covering, GX_CAB_COVERINGS));
+  atomic_store(&cab_cloth, choice_of(cloth, GX_CAB_CLOTHS));
   atomic_fetch_add(&changes, 1);
 }
 static char label_font[1024];
@@ -150,16 +156,15 @@ void gx_window_show_cab(int cab) {
 
 static Amp *current_amp(void) { return &amps[atomic_load(&shown_amp)]; }
 
-//the cabinet and its covering, of which the head view only shows the top
-static int current_cab(PModel *models[2]) {
+//an impulse has no model of its own and stands as a 4x12
+static enum GxCabShape shape_of(int cab) {
+  return cab == GX_CAB_COUNT ? GX_CAB_SLANT : gx_cab_shape(cab);
+}
+
+//none in the pedal view; the head view only shows its top
+static PModel *current_cab(void) {
   int cab = gx_view() != GX_VIEW_PEDALS ? atomic_load(&shown_cab) : -1;
-  if (cab < 0)
-    return 0;
-  //an impulse has no model of its own and stands as a 4x12
-  int shape = cab == GX_CAB_COUNT ? GX_CAB_SLANT : gx_cab_shape(cab);
-  models[0] = &cab_models[shape];
-  models[1] = &covers[shape][atomic_load(&cab_color)];
-  return 2;
+  return cab < 0 ? NULL : &cab_models[shape_of(cab)];
 }
 
 static _Atomic float values[GX_KNOB_COUNT];
@@ -456,6 +461,12 @@ void gx_amp_scene_update(void) {
   if (!loaded)
     return;
 
+  int cab = atomic_load(&shown_cab);
+  if (cab >= 0)
+    gx_cab_materials_apply(&cab_models[shape_of(cab)], shape_of(cab),
+                           atomic_load(&cab_color), atomic_load(&cab_covering),
+                           atomic_load(&cab_cloth));
+
   mat4 view, projection, view_projection;
   camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
@@ -558,10 +569,9 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
                   projection);
 
   glm_mat4_identity(matrix);
-  PModel *cab[2];
-  for (int i = current_cab(cab) - 1; i >= 0; i--)
-    draw_model(cab[i], matrix, view, projection, &lights, *command,
-               image_index);
+  PModel *cab = current_cab();
+  if (cab)
+    draw_model(cab, matrix, view, projection, &lights, *command, image_index);
   Amp *units[PEDALS];
   int count = shown_units(units);
   for (int i = 0; i < count; i++)
@@ -575,13 +585,13 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   Amp *units[PEDALS];
   int count = shown_units(units);
-  PModel *cab[2];
+  PModel *cab = current_cab();
   mat4 matrix;
 
   pe_shadow_map_begin(map, command);
   glm_mat4_identity(matrix);
-  for (int i = current_cab(cab) - 1; i >= 0; i--)
-    pe_shadow_map_draw(map, command, cab[i], matrix);
+  if (cab)
+    pe_shadow_map_draw(map, command, cab, matrix);
   for (int unit = 0; unit < count; unit++) {
     glm_mat4_identity(matrix);
     pe_shadow_map_draw(map, command, &units[unit]->head, matrix);
@@ -617,22 +627,6 @@ static void cast_shadows(PRenderTarget *target, VkCommandBuffer *command,
   draw_depth(&view_depth, *command);
 }
 
-static bool load_cabinet(int shape, const char *directory) {
-  //"studio3d_cab_<shape>.glb" and "studio3d_cover_<shape>_<color>.glb"
-  const char *file = gx_cab_shape_file(shape);
-  const char *name = file + strlen("studio3d_cab_");
-  if (!load_model(&cab_models[shape], directory, file))
-    return false;
-  for (int color = 0; color < GX_CAB_COLORS; color++) {
-    char cover[64];
-    snprintf(cover, sizeof(cover), "studio3d_cover_%.*s_%d.glb",
-             (int)strcspn(name, "."), name, color);
-    if (!load_model(&covers[shape][color], directory, cover))
-      return false;
-  }
-  return true;
-}
-
 bool gx_amp_scene_load(const char *art_directory) {
   const char *path = art_path(art_directory, "studio3d_lights.hdr");
   if (!path || !pe_environment_load(&lights, path, EXPOSURE, SUN_INTENSITY) ||
@@ -649,6 +643,8 @@ bool gx_amp_scene_load(const char *art_directory) {
   pe_shadow_map_create(&view_depth, DEPTH_SIZE);
   pe_shadow_map_occlude(&shadow, &view_depth, OCCLUSION_RADIUS);
   create_shader();
+  if (!gx_cab_materials_load(art_directory))
+    return false;
 
   for (int i = 0; i < GX_AMP_COUNT; i++)
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
@@ -657,7 +653,7 @@ bool gx_amp_scene_load(const char *art_directory) {
     if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)
-    if (!load_cabinet(i, art_directory))
+    if (!load_model(&cab_models[i], art_directory, gx_cab_shape_file(i)))
       return false;
   loaded = true;
 

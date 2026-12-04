@@ -20,7 +20,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 
 - C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
 - `gx_amp_scene.c` draws the amp. It looks through right handed matrices of its own, because the models are Z up and face -Y.
-- `tools/export_studio_models.py` writes the `studio3d_*` files in `src/gx_head/builder` (heads, knobs, a layout per amp, light panorama) from the shapes in `studio_shapes.py`. Materials are flat unless named in `MATERIALS` of `studio_textures.py`, which makes the tiling `studio3d_tex_*.png` files and writes their names into the GLB files; so far the Modern Metal head (style `textured`) and the slant cabinet (`TEXTURED_CABINETS`). Run `blender -b -P tools/export_studio_models.py -- src/gx_head/builder`.
+- `tools/export_studio_models.py` writes the `studio3d_*` files in `src/gx_head/builder` (heads, knobs, a layout per amp, light panorama) from the shapes in `studio_shapes.py`. Materials are flat unless named in `MATERIALS` of `studio_textures.py`, which makes the tiling `studio3d_tex_*.png` files and gives the models their texture coordinates; the Modern Metal head (style `textured`) names its files in its GLB. Run `blender -b -P tools/export_studio_models.py -- src/gx_head/builder`.
 - Knob names are drawn with pfonts (`pengine/text.h`) over the models; there are two fonts, one for the flat controls that follows the window and one for the names on the head that follows its size, loaded again when either changes. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head are in the export script.
@@ -28,7 +28,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 - `gx_top_bar.c` draws the flat Input, Gate and Output knobs, meters and Mute. Its knobs are ordinary `GxKnobName` entries. Meters do not count in `changes`, so they alone keep the idle frame rate.
 - Custom choices go in the floating Amp and Cab panels (`gx_options.c`), not on the gig view. The host sends them as `GxOption`s, from `PengineWindow::show_options`.
 - The lamp and Bright are clicked on the faceplate (`gx_faceplate.c`); the logic is `toggle_power` and `toggle_bright` in `gx_amp_design.cpp`.
-- A cabinet is two models: `studio3d_cab_<shape>` and `studio3d_cover_<shape>_<color>` (covering and piping). `ui.gig_cab_color` picks the color, 0 for its own. `CAB_COLORS` in the export script follows `cab_color_names`.
+- A cabinet is one model per shape. `gx_cab_materials.c` paints and textures its parts by material name (`covering`, `cloth`, `piping`) from `ui.gig_cab_color`, `ui.gig_cab_covering` and `ui.gig_cab_cloth`, 0 for the shape's own. Its tables follow the name lists in `gx_pengine_window.cpp`. Textures are swapped in `gx_amp_scene_update`, before the frame is recorded.
 - A model of a single material has no parts in pengine and `load_model` rejects it; the window then draws nothing and says which file on stderr.
 - `gx_file_list.c` is the file browser. The window only shows names; the host lists the folder and loads what `pick` names. NAM loads on a timer, so `check_capture` looks at `nam.loadfile` later.
 - `gx_window_show_cab(GX_CAB_COUNT)` means an impulse is the cabinet: a 4x12 with no icon selected.
@@ -36,7 +36,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 - Three views, `GxView`: the head alone, the gig and the pedals. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet icons only exist in the gig view, while the cabinet itself also shows under the head in the head view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
-- Cabinets are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
+- Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
 - Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
 - The models fill much of `ENGINE_MEMORY`; when it runs out pengine prints `Array growth failed` and hangs.
 - It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the GTK main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.

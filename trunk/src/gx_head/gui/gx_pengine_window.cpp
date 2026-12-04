@@ -58,12 +58,21 @@ const Binding bindings[GX_KNOB_COUNT] = {
 const float no_turn = -1;
 
 enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_COLOR,
-              OPTION_CAPTURE, OPTION_IMPULSE_FILE, OPTION_IMPULSE };
+              OPTION_CAPTURE, OPTION_IMPULSE_FILE, OPTION_IMPULSE,
+              OPTION_COVERING, OPTION_CLOTH };
 
 // highgain.channel counts Clean and Crunch from 1
 const int first_mode = 1;
 const char *const cab_color_id = "ui.gig_cab_color";
-// as CAB_COLORS in the export script, after the cabinet's own
+const char *const cab_covering_id = "ui.gig_cab_covering";
+const char *const cab_cloth_id = "ui.gig_cab_cloth";
+// the order of these three follows gx_cab_materials.c
+const char *const cab_covering_names[GX_CAB_COVERINGS] = {
+    "Original", "Tolex", "Croc leather", "Tweed", "Smooth vinyl",
+};
+const char *const cab_cloth_names[GX_CAB_CLOTHS] = {
+    "Original", "Black", "Tan", "Salt and pepper", "Oxblood",
+};
 const char *const cab_color_names[GX_CAB_COLORS] = {
     "Original", "Black", "White", "Red", "Blue", "Green", "Orange",
 };
@@ -170,12 +179,16 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
         machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
     }
     machine.signal_parameter_value<bool>("cab.on_off").connect(sigc::hide(options));
-    machine.signal_parameter_value<int>(cab_color_id).connect(sigc::hide(options));
-    const auto color = [this]() {
-        gx_window_show_cab_color(machine.get_parameter_value<int>(cab_color_id));
+    const auto finish = [this]() {
+        gx_window_show_cab_finish(machine.get_parameter_value<int>(cab_color_id),
+                                  machine.get_parameter_value<int>(cab_covering_id),
+                                  machine.get_parameter_value<int>(cab_cloth_id));
     };
-    machine.signal_parameter_value<int>(cab_color_id).connect(sigc::hide(sigc::slot<void>(color)));
-    color();
+    for (const char *id : {cab_color_id, cab_covering_id, cab_cloth_id}) {
+        machine.signal_parameter_value<int>(id).connect(sigc::hide(options));
+        machine.signal_parameter_value<int>(id).connect(sigc::hide(sigc::slot<void>(finish)));
+    }
+    finish();
     // other modules in the chain have no signal of their own to follow
     Glib::signal_timeout().connect(
         sigc::mem_fun(*this, &PengineWindow::show_options), warning_milliseconds);
@@ -423,6 +436,12 @@ void PengineWindow::apply_option(int option, int step) {
     case OPTION_COLOR:
         step_choice(machine, cab_color_id, step, GX_CAB_COLORS);
         break;
+    case OPTION_COVERING:
+        step_choice(machine, cab_covering_id, step, GX_CAB_COVERINGS);
+        break;
+    case OPTION_CLOTH:
+        step_choice(machine, cab_cloth_id, step, GX_CAB_CLOTHS);
+        break;
     }
 }
 
@@ -459,6 +478,10 @@ bool PengineWindow::show_options() {
         "Cabinet: On" : "Cabinet: Off", GX_PANEL_CAB);
     add(OPTION_COLOR, std::string("Color: ") +
         cab_color_names[machine.get_parameter_value<int>(cab_color_id)], GX_PANEL_CAB);
+    add(OPTION_COVERING, std::string("Covering: ") +
+        cab_covering_names[machine.get_parameter_value<int>(cab_covering_id)], GX_PANEL_CAB);
+    add(OPTION_CLOTH, std::string("Cloth: ") +
+        cab_cloth_names[machine.get_parameter_value<int>(cab_cloth_id)], GX_PANEL_CAB);
     if (gx_studio::takes_impulse(design)) {
         add(OPTION_IMPULSE_FILE, has_impulse(machine) ?
             gx_studio::impulse_settings(machine).getIRFile() : "Load impulse...",
