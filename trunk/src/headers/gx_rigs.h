@@ -18,8 +18,8 @@
 
 #pragma once
 
-#ifndef GX_GIGS_H
-#define GX_GIGS_H
+#ifndef GX_RIGS_H
+#define GX_RIGS_H
 
 #include <string>
 #include <vector>
@@ -32,17 +32,17 @@ namespace gx_system { class PresetFileGui; }
 
 namespace gx_studio {
 
-// A gig is one sound: a preset in the bank Gigs.
-class Gigs: public sigc::trackable {
+// A rig is one sound: a preset in the bank Rigs.
+class Rigs: public sigc::trackable {
 public:
-    explicit Gigs(gx_engine::GxMachineBase& machine);
+    explicit Rigs(gx_engine::GxMachineBase& machine);
 
     std::vector<Glib::ustring> names() const;
     const Glib::ustring& current() const { return loaded; }
     void load(const Glib::ustring& name);
     void save(const Glib::ustring& name);
 
-    // the gigs or the loaded one are different
+    // the rigs or the loaded one are different
     sigc::signal<void>& signal_changed() { return changed; }
 
 private:
@@ -56,4 +56,4 @@ private:
 
 } // namespace gx_studio
 
-#endif // GX_GIGS_H
+#endif // GX_RIGS_H

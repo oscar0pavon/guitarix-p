@@ -17,12 +17,12 @@ In this order:
 - [ ] Switch them by clicking the name
 - [x] Amp selector, the head and its knobs follow the selected amp
 - [x] Cabinet selector
-- [x] Gigs: save and load a sound under a name (one gig is one sound; they replace presets)
-- [ ] Delete and rename gigs
-- [ ] Load the last gig and view on start
-- [ ] Show that the loaded gig has unsaved changes
+- [x] Rigs: save and load a sound under a name (one rig is one sound; they replace presets)
+- [ ] Delete and rename rigs
+- [ ] Load the last rig and view on start
+- [ ] Show that the loaded rig has unsaved changes
 - [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
-- [x] Head only view and full gig view
+- [x] Head only view and full rig view
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute
@@ -42,7 +42,7 @@ In this order:
 ## Removing the studio window
 The classic window is only left for NSM, Live Play, hide-on-quit and a remote engine. Done in this order:
 1. [x] Move the logic the studio window carried into `AmpFollower`
-2. [x] Gigs, with keyboard input for their names
+2. [x] Rigs, with keyboard input for their names
 3. [x] Input, gate, meters and mute
 4. [x] Tubes, High Gain voicing, Combo Rhythm mode, Bright and power switch, cabinet on/off and color, "Also in the chain" warning
 5. [x] File list drawn with pfonts, then NAM captures and cabinet impulses
@@ -53,7 +53,7 @@ The classic window is only left for NSM, Live Play, hide-on-quit and a remote en
 Done:
 - [x] Generated textures on the Modern Metal head: croc leather, brushed faceplate, round edges
 - [x] White pointer knobs on the Modern Metal head
-- [x] Each cabinet shape its own materials; covering and cloth in the Cab panel, saved with the gig
+- [x] Each cabinet shape its own materials; covering and cloth in the Cab panel, saved with the rig
 
 To make it more realistic, in this order (measure the GPU load after each):
 1. [ ] Floor that catches the shadows and a dim wall behind the stack

@@ -10,7 +10,7 @@
 #include <pengine/input.h>
 
 #include "gx_amp_scene.h"
-#include "gx_gig_bar.h"
+#include "gx_rig_bar.h"
 #include "gx_knob_input.h"
 
 //the vertices of the models are kept in the engine's arena
@@ -44,7 +44,7 @@ static void stay_busy(void) {
 }
 
 static void window_text(const char *text, int len) {
-  gx_gig_bar_type(&host, text, len);
+  gx_rig_bar_type(&host, text, len);
 }
 
 static void window_init(void) {

@@ -26,7 +26,7 @@
 #include "gx_faceplate.h"
 #include "gx_file_list.h"
 #include "gx_options.h"
-#include "gx_gig_bar.h"
+#include "gx_rig_bar.h"
 #include "gx_top_bar.h"
 #include "gx_knob_input.h"
 #include "gx_window.h"
@@ -54,12 +54,12 @@ static const struct Framing {
   float selector_room, lift;
 } framings[GX_VIEWS] = {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f},
-    [GX_VIEW_GIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
+    [GX_VIEW_RIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
     [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0},
 };
 
-//the middle of the gig, which the shadows cover
-static vec3 gig_centre = {4.8f, -0.4f, -6.45f};
+//the middle of the rig, which the shadows cover
+static vec3 rig_centre = {4.8f, -0.4f, -6.45f};
 #define AMP_RADIUS 8.8f
 
 //of the exported knob, before the scale of its place
@@ -443,7 +443,7 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
   gx_file_list_draw();
   gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
   gx_top_bar_draw();
-  gx_gig_bar_draw();
+  gx_rig_bar_draw();
   pe_text_end();
 }
 
@@ -641,7 +641,7 @@ bool gx_amp_scene_load(const char *art_directory) {
   label_pixels = 0;
 
   pe_shadow_map_create(&shadow, SHADOW_SIZE);
-  pe_shadow_map_aim(&shadow, lights.block.sun_direction, gig_centre,
+  pe_shadow_map_aim(&shadow, lights.block.sun_direction, rig_centre,
                     AMP_RADIUS);
   pe_shadow_map_create(&view_depth, DEPTH_SIZE);
   pe_shadow_map_occlude(&shadow, &view_depth, OCCLUSION_RADIUS);

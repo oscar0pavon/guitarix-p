@@ -74,9 +74,9 @@ enum Option { OPTION_TUBES, OPTION_VOICING, OPTION_MODE, OPTION_CABINET, OPTION_
 
 // highgain.channel counts Clean and Crunch from 1
 const int first_mode = 1;
-const char *const cab_color_id = "ui.gig_cab_color";
-const char *const cab_covering_id = "ui.gig_cab_covering";
-const char *const cab_cloth_id = "ui.gig_cab_cloth";
+const char *const cab_color_id = "ui.rig_cab_color";
+const char *const cab_covering_id = "ui.rig_cab_covering";
+const char *const cab_cloth_id = "ui.rig_cab_cloth";
 // the order of these three follows gx_cab_materials.c
 const char *const cab_covering_names[GX_CAB_COVERINGS] = {
     "Original", "Tolex", "Croc leather", "Tweed", "Smooth vinyl",
@@ -135,7 +135,7 @@ const int no_cab = -1;
 } // namespace
 
 PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
-    : machine(machine_), gigs(machine_) {
+    : machine(machine_), rigs(machine_) {
     selected = no_amp;
     selected_cab = no_cab;
     browsing = OPTION_CAPTURE;
@@ -171,8 +171,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     machine.signal_parameter_value<int>(gx_studio::amp_design_id).connect(
         sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_cab)));
     show_cab();
-    gigs.signal_changed().connect(sigc::mem_fun(*this, &PengineWindow::show_gigs));
-    show_gigs();
+    rigs.signal_changed().connect(sigc::mem_fun(*this, &PengineWindow::show_rigs));
+    show_rigs();
     mute_requested = false;
     for (int i = 0; i < GX_METERS; ++i) {
         meter_db[i] = floor_db;
@@ -226,7 +226,7 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     const GxWindowHost host = {this, &PengineWindow::turn, &PengineWindow::reset,
                                &PengineWindow::select,
                                &PengineWindow::select_cab,
-                               &PengineWindow::load_gig, &PengineWindow::save_gig,
+                               &PengineWindow::load_rig, &PengineWindow::save_rig,
                                &PengineWindow::toggle, &PengineWindow::mute,
                                &PengineWindow::choose, &PengineWindow::pick,
                                &PengineWindow::power,
@@ -289,20 +289,20 @@ void PengineWindow::select_cab(void *context, int cab) {
     window.requested.emit();
 }
 
-void PengineWindow::load_gig(void *context, const char *name) {
+void PengineWindow::load_rig(void *context, const char *name) {
     PengineWindow& window = *static_cast<PengineWindow*>(context);
     {
-        std::lock_guard<std::mutex> lock(window.gig_mutex);
-        window.gig_to_load = name;
+        std::lock_guard<std::mutex> lock(window.rig_mutex);
+        window.rig_to_load = name;
     }
     window.requested.emit();
 }
 
-void PengineWindow::save_gig(void *context, const char *name) {
+void PengineWindow::save_rig(void *context, const char *name) {
     PengineWindow& window = *static_cast<PengineWindow*>(context);
     {
-        std::lock_guard<std::mutex> lock(window.gig_mutex);
-        window.gig_to_save = name;
+        std::lock_guard<std::mutex> lock(window.rig_mutex);
+        window.rig_to_save = name;
     }
     window.requested.emit();
 }
@@ -328,7 +328,7 @@ void PengineWindow::choose(void *context, int option, int step) {
 void PengineWindow::pick(void *context, const char *name) {
     PengineWindow& window = *static_cast<PengineWindow*>(context);
     {
-        std::lock_guard<std::mutex> lock(window.gig_mutex);
+        std::lock_guard<std::mutex> lock(window.rig_mutex);
         window.picked = name;
     }
     window.requested.emit();
@@ -547,14 +547,14 @@ void PengineWindow::show_state() {
     gx_window_show_mute(machine.get_state() == gx_engine::kEngineOff);
 }
 
-void PengineWindow::show_gigs() {
-    const std::vector<Glib::ustring> names = gigs.names();
+void PengineWindow::show_rigs() {
+    const std::vector<Glib::ustring> names = rigs.names();
     std::vector<const char*> pointers;
     for (const Glib::ustring& name : names) {
         pointers.push_back(name.c_str());
     }
-    const auto current = std::find(names.begin(), names.end(), gigs.current());
-    gx_window_show_gigs(pointers.data(), pointers.size(),
+    const auto current = std::find(names.begin(), names.end(), rigs.current());
+    gx_window_show_rigs(pointers.data(), pointers.size(),
                         current == names.end() ? -1 : current - names.begin());
 }
 
@@ -576,19 +576,19 @@ void PengineWindow::apply_requests() {
     }
     std::string load, save, file;
     {
-        std::lock_guard<std::mutex> lock(gig_mutex);
-        load.swap(gig_to_load);
-        save.swap(gig_to_save);
+        std::lock_guard<std::mutex> lock(rig_mutex);
+        load.swap(rig_to_load);
+        save.swap(rig_to_save);
         file.swap(picked);
     }
     if (!file.empty()) {
         open_picked(file);
     }
     if (!load.empty()) {
-        gigs.load(load);
+        rigs.load(load);
     }
     if (!save.empty()) {
-        gigs.save(save);
+        rigs.save(save);
     }
     const int amp = selected.exchange(no_amp);
     if (amp != no_amp && amp != machine.get_parameter_value<int>(gx_studio::amp_design_id)) {

@@ -68,7 +68,7 @@ static const PColor black = {0.004f, 0.004f, 0.004f};
 
 const char *gx_amp_key(int amp) { return amps[amp].key; }
 
-static _Atomic int view = GX_VIEW_GIG;
+static _Atomic int view = GX_VIEW_RIG;
 
 enum GxView gx_view(void) { return atomic_load(&view); }
 
@@ -101,7 +101,7 @@ static float top_of(float bottom, float height) {
 
 //the head row takes the place of the cabinet row where there is none
 static float head_bottom(void) {
-  return gx_view() == GX_VIEW_GIG ? HEAD_BOTTOM : CAB_BOTTOM;
+  return gx_view() == GX_VIEW_RIG ? HEAD_BOTTOM : CAB_BOTTOM;
 }
 
 static int icon_at(float x, float y, int count, float cell, float width,
@@ -273,7 +273,7 @@ int gx_amp_selector_at(float x, float y) {
 }
 
 int gx_cab_selector_at(float x, float y) {
-  if (gx_view() != GX_VIEW_GIG)
+  if (gx_view() != GX_VIEW_RIG)
     return -1;
   return icon_at(x, y, GX_CAB_COUNT, CAB_CELL, CAB_SIZE,
                  top_of(CAB_BOTTOM, CAB_SIZE), CAB_SIZE);
@@ -329,7 +329,7 @@ void gx_amp_selector_draw(int amp, int cab) {
   centred_text(amps[hovered >= 0 ? hovered : amp].name, pe_window_width / 2.0f,
                top_of(head_bottom(), HEAD_HEIGHT) - NAME_RISE * unit());
 
-  if (gx_view() != GX_VIEW_GIG)
+  if (gx_view() != GX_VIEW_RIG)
     return;
 
   for (int i = 0; i < GX_CAB_COUNT; i++) {

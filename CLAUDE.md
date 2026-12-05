@@ -24,16 +24,16 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 - Knob names are drawn with pfonts (`pengine/text.h`) over the models; there are two fonts, one for the flat controls that follows the window and one for the names on the head that follows its size, loaded again when either changes. The scale dots are geometry printed on the faceplate by the export script. `studio3d_label.ttf` links to the repository's Roboto Condensed Bold.
 - pengine ignores glTF node transforms, so the export bakes them into the vertices.
 - `gx_amp_selector.c` draws the flat icons with pfonts rectangles. Its `cabs` table and `GX_CAB_COUNT` follow `cabinet_models`. Its `amps` table, `AMPS` in the export script and `GX_AMP_COUNT` follow `amp_designs`; the knobs of each head are in the export script.
-- A gig is a preset in the bank `Gigs` (`gx_gigs.cpp`). Presets skip `ui.studio_gain` and `ui.studio_output`, so a gig keeps them in `ui.gig_gain` and `ui.gig_output`; only `Gigs::load` reads those. `gx_gig_bar.c` draws the controls and takes typed text through `pe_input_text`.
+- A rig is a preset in the bank `Rigs` (`gx_rigs.cpp`). Presets skip `ui.studio_gain` and `ui.studio_output`, so a rig keeps them in `ui.rig_gain` and `ui.rig_output`; only `Rigs::load` reads those. `gx_rig_bar.c` draws the controls and takes typed text through `pe_input_text`.
 - `gx_top_bar.c` draws the flat Input, Gate and Output knobs, meters and Mute. Its knobs are ordinary `GxKnobName` entries. Meters do not count in `changes`, so they alone keep the idle frame rate.
-- Custom choices go in the floating Amp and Cab panels (`gx_options.c`), not on the gig view. The host sends them as `GxOption`s, from `PengineWindow::show_options`.
+- Custom choices go in the floating Amp and Cab panels (`gx_options.c`), not on the rig view. The host sends them as `GxOption`s, from `PengineWindow::show_options`.
 - The lamp and Bright are clicked on the faceplate (`gx_faceplate.c`); the logic is `toggle_power` and `toggle_bright` in `gx_amp_design.cpp`.
-- A cabinet is one model per shape. `gx_cab_materials.c` paints and textures its parts by material name (`covering`, `cloth`, `piping`) from `ui.gig_cab_color`, `ui.gig_cab_covering` and `ui.gig_cab_cloth`, 0 for the shape's own. Its tables follow the name lists in `gx_pengine_window.cpp`. Textures are swapped in `gx_amp_scene_update`, before the frame is recorded.
+- A cabinet is one model per shape. `gx_cab_materials.c` paints and textures its parts by material name (`covering`, `cloth`, `piping`) from `ui.rig_cab_color`, `ui.rig_cab_covering` and `ui.rig_cab_cloth`, 0 for the shape's own. Its tables follow the name lists in `gx_pengine_window.cpp`. Textures are swapped in `gx_amp_scene_update`, before the frame is recorded.
 - A model of a single material has no parts in pengine and `load_model` rejects it; the window then draws nothing and says which file on stderr.
 - `gx_file_list.c` is the file browser. The window only shows names; the host lists the folder and loads what `pick` names. NAM loads on a timer, so `check_capture` looks at `nam.loadfile` later.
 - `gx_window_show_cab(GX_CAB_COUNT)` means an impulse is the cabinet: a 4x12 with no icon selected.
 - The pedals are loaded as amps are (`studio3d_pedal_<key>.layout`), drawn in a view of their own. `PEDALS` in the export script and `pedal_kinds` in `gx_amp_scene.c` follow `bindings`; footswitch and lamp are offsets from the first knob, and a footswitch toggles that knob's module.
-- Three views, `GxView`: the head alone, the gig and the pedals. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet icons only exist in the gig view, while the cabinet itself also shows under the head in the head view.
+- Three views, `GxView`: the head alone, the rig and the pedals. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet icons only exist in the rig view, while the cabinet itself also shows under the head in the head view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
 - Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
@@ -52,7 +52,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 |---|---|
 | `src/gx_head/gui/gx_pengine_window.cpp` | What the amp window shows and does to the engine |
 | `src/gx_head/gui/gx_amp_design.cpp` | The selectable amps: sound settings, cabinets, level matching |
-| `src/gx_head/gui/gx_gigs.cpp` | Saving and loading gigs |
+| `src/gx_head/gui/gx_rigs.cpp` | Saving and loading rigs |
 | `src/gx_head/engine/gx_high_gain.cpp` | The High Gain amp: tube stages, tone stack, power amp (unit `highgain`) |
 | `src/gx_head/engine/gx_rectifier.cpp` | The Rectifier amp: five stages, a tone stack per channel, power amp (unit `rectifier`) |
 | `src/gx_head/engine/gx_triple.cpp` | The Triple Lead amp (EVH 5150 III 50W, unit `triple`) |
@@ -63,8 +63,8 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `Main
 - The NAM amp (`capture` in `AmpDesign`) maps Gain to `nam.input`.
 - NAM Capture, the High Gain amps, the Rectifier and Triple Lead can load a cabinet impulse. `load_impulse` normalizes its energy and `impulse_trim` matches it to the built-in cabinets.
 - A new amp needs an entry in `amp_designs`, in `AMPS` of the export script and in the `amps` table of `gx_amp_selector.c`, and a higher upper limit for `ui.studio_amp` in `machine.cpp`.
-- The `ui.studio_*` names are from the window this one replaced; saved presets and gigs use them. `ui.studio_nam_color` and `ui.studio_cabinet_color` are only kept so that old presets load.
-- An amp with an engine of its own also needs its parameters in `bindings`, its knobs in `GxKnobName` and `knob_names`, its Gain target in `gx_gigs.cpp` and its mode trims in `gx_amp_design.cpp`.
+- The `ui.studio_*` names are from the window this one replaced; saved presets and rigs use them. `ui.studio_nam_color` and `ui.studio_cabinet_color` are only kept so that old presets load.
+- An amp with an engine of its own also needs its parameters in `bindings`, its knobs in `GxKnobName` and `knob_names`, its Gain target in `gx_rigs.cpp` and its mode trims in `gx_amp_design.cpp`.
 - New source files and models are listed in `src/gx_head/wscript`.
 - The export script rewrites every model and texture; restore the ones that were not meant to change.
 - Configure with `./waf configure --prefix=/usr --includeresampler --includeconvolver --optimization`.

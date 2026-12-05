@@ -27,7 +27,7 @@
 
 #include <glibmm/dispatcher.h>
 
-#include "gx_gigs.h"
+#include "gx_rigs.h"
 #include "gx_window.h"
 
 // The engine side of the pengine window, which runs on a thread of its own.
@@ -47,10 +47,10 @@ private:
     int clip_hold[GX_METERS];
     std::atomic<int> selected;
     std::atomic<int> selected_cab;
-    gx_studio::Gigs gigs;
-    std::mutex gig_mutex;
-    std::string gig_to_load;
-    std::string gig_to_save;
+    gx_studio::Rigs rigs;
+    std::mutex rig_mutex;
+    std::string rig_to_load;
+    std::string rig_to_save;
     sigc::signal<void> closed;
     sigc::signal<void> failed;
     Glib::Dispatcher ended;
@@ -66,7 +66,7 @@ private:
     static void reset(void *context, GxKnobName knob);
     static void select(void *context, int amp);
     static void select_cab(void *context, int cab);
-    static void load_gig(void *context, const char *name);
+    static void load_rig(void *context, const char *name);
     static void toggle(void *context, GxKnobName knob);
     static void mute(void *context);
     static void choose(void *context, int option, int step);
@@ -84,8 +84,8 @@ private:
     void show_switches();
     void show_meter(float amplitude, GxMeter meter);
     void show_state();
-    static void save_gig(void *context, const char *name);
-    void show_gigs();
+    static void save_rig(void *context, const char *name);
+    void show_rigs();
     void apply_requests();
     void set_position(GxKnobName knob, float position);
     void set_value(GxKnobName knob, float value);

@@ -1,4 +1,4 @@
-#include "gx_gig_bar.h"
+#include "gx_rig_bar.h"
 
 #include <pthread.h>
 #include <stdio.h>
@@ -10,7 +10,7 @@
 #include "gx_amp_scene.h"
 #include "gx_amp_selector.h"
 
-enum { GIGS_MAX = 128, NAME_BYTES = 64, ROWS = 14 };
+enum { RIGS_MAX = 128, NAME_BYTES = 64, ROWS = 14 };
 
 //in gx_unit()
 #define TOP 14.0f
@@ -23,9 +23,9 @@ enum Part { PREVIOUS, NAME, NEXT, SAVE, SAVE_AS, PARTS };
 
 static const float widths[PARTS] = {32, 230, 32, 70, 104};
 
-//the host writes the gigs, the input thread edits and the render thread reads
+//the host writes the rigs, the input thread edits and the render thread reads
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static char names[GIGS_MAX][NAME_BYTES];
+static char names[RIGS_MAX][NAME_BYTES];
 static int count;
 static int current = -1;
 static bool list_open;
@@ -33,11 +33,11 @@ static int first_row;
 static bool typing;
 static char typed[NAME_BYTES];
 
-void gx_window_show_gigs(const char *const *gigs, int gig_count, int loaded) {
+void gx_window_show_rigs(const char *const *rigs, int rig_count, int loaded) {
   pthread_mutex_lock(&lock);
-  count = gig_count < GIGS_MAX ? gig_count : GIGS_MAX;
+  count = rig_count < RIGS_MAX ? rig_count : RIGS_MAX;
   for (int i = 0; i < count; i++)
-    snprintf(names[i], NAME_BYTES, "%s", gigs[i]);
+    snprintf(names[i], NAME_BYTES, "%s", rigs[i]);
   current = loaded < count ? loaded : -1;
   pthread_mutex_unlock(&lock);
   gx_amp_scene_changed();
@@ -88,7 +88,7 @@ static void draw_list(void) {
   }
 }
 
-void gx_gig_bar_draw(void) {
+void gx_rig_bar_draw(void) {
   pthread_mutex_lock(&lock);
   float u = gx_unit();
 
@@ -99,7 +99,7 @@ void gx_gig_bar_draw(void) {
 
   float x = left_of(NAME), y = TOP * u, width = widths[NAME] * u;
   gx_outline(x, y, width, HEIGHT * u);
-  const char *name = current >= 0 ? names[current] : "No gig";
+  const char *name = current >= 0 ? names[current] : "No rig";
   draw_text(typing ? typed : name, typing ? "_" : "", x + PADDING * u, y,
             width - 2 * PADDING * u, typing || current >= 0);
 
@@ -107,7 +107,7 @@ void gx_gig_bar_draw(void) {
     bool replaces = false;
     for (int i = 0; i < count; i++)
       replaces |= strcmp(names[i], typed) == 0;
-    draw_text(replaces ? "Enter replaces this gig, Esc cancels"
+    draw_text(replaces ? "Enter replaces this rig, Esc cancels"
                        : "Enter saves, Esc cancels",
               "", x, row_top(0), pe_window_width, true);
   } else if (list_open) {
@@ -120,8 +120,8 @@ void gx_gig_bar_draw(void) {
 static void choose(int part, char *load, char *save) {
   if ((part == PREVIOUS || part == NEXT) && count > 0) {
     int step = part == NEXT ? 1 : -1;
-    int gig = current < 0 ? 0 : (current + step + count) % count;
-    snprintf(load, NAME_BYTES, "%s", names[gig]);
+    int rig = current < 0 ? 0 : (current + step + count) % count;
+    snprintf(load, NAME_BYTES, "%s", names[rig]);
   } else if (part == NAME) {
     list_open = !list_open && count > 0;
     first_row = 0;
@@ -133,7 +133,7 @@ static void choose(int part, char *load, char *save) {
   }
 }
 
-bool gx_gig_bar_click(const GxWindowHost *host, float x, float y) {
+bool gx_rig_bar_click(const GxWindowHost *host, float x, float y) {
   char load[NAME_BYTES] = "", save[NAME_BYTES] = "";
   float u = gx_unit();
   bool taken = false;
@@ -157,15 +157,15 @@ bool gx_gig_bar_click(const GxWindowHost *host, float x, float y) {
   pthread_mutex_unlock(&lock);
 
   if (load[0])
-    host->load_gig(host->context, load);
+    host->load_rig(host->context, load);
   if (save[0])
-    host->save_gig(host->context, save);
+    host->save_rig(host->context, save);
   if (taken)
     gx_amp_scene_changed();
   return taken;
 }
 
-bool gx_gig_bar_scroll(int notches) {
+bool gx_rig_bar_scroll(int notches) {
   pthread_mutex_lock(&lock);
   bool taken = list_open;
   if (taken) {
@@ -177,7 +177,7 @@ bool gx_gig_bar_scroll(int notches) {
   return taken;
 }
 
-void gx_gig_bar_type(const GxWindowHost *host, const char *text, int len) {
+void gx_rig_bar_type(const GxWindowHost *host, const char *text, int len) {
   char save[NAME_BYTES] = "";
 
   pthread_mutex_lock(&lock);
@@ -203,6 +203,6 @@ void gx_gig_bar_type(const GxWindowHost *host, const char *text, int len) {
   pthread_mutex_unlock(&lock);
 
   if (save[0])
-    host->save_gig(host->context, save);
+    host->save_rig(host->context, save);
   gx_amp_scene_changed();
 }

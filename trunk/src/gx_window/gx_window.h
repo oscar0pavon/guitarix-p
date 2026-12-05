@@ -86,9 +86,9 @@ typedef struct GxWindowHost {
   void (*reset)(void *context, enum GxKnobName knob);
   void (*select)(void *context, int amp);
   void (*select_cab)(void *context, int cab);
-  void (*load_gig)(void *context, const char *name);
-  //under a new name, or over the gig of that name
-  void (*save_gig)(void *context, const char *name);
+  void (*load_rig)(void *context, const char *name);
+  //under a new name, or over the rig of that name
+  void (*save_rig)(void *context, const char *name);
   //the module of a knob, on or off
   void (*toggle)(void *context, enum GxKnobName knob);
   void (*mute)(void *context);
@@ -115,8 +115,8 @@ void gx_window_enable_knob(enum GxKnobName knob, bool enabled);
 void gx_window_show_amp(int amp);
 //-1 for none of the built-in ones
 void gx_window_show_cab(int cab);
-//the saved gigs, and which one is loaded, or -1
-void gx_window_show_gigs(const char *const *names, int count, int current);
+//the saved rigs, and which one is loaded, or -1
+void gx_window_show_rigs(const char *const *names, int count, int current);
 //filled runs from 0 to 1
 void gx_window_show_meter(enum GxMeter meter, float filled, enum GxLevel level);
 void gx_window_show_mute(bool muted);

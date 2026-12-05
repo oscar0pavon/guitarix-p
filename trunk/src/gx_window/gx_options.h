@@ -5,7 +5,7 @@
 
 #include "gx_window.h"
 
-/* Amp and Cab buttons under the gig bar, each opening a panel that floats over
+/* Amp and Cab buttons under the rig bar, each opening a panel that floats over
  * the window with the custom choices. Click the left end of a choice for the
  * previous value, elsewhere for the next. */
 

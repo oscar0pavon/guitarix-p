@@ -9,7 +9,7 @@
 #include "gx_amp_selector.h"
 #include "gx_faceplate.h"
 #include "gx_file_list.h"
-#include "gx_gig_bar.h"
+#include "gx_rig_bar.h"
 #include "gx_options.h"
 #include "gx_top_bar.h"
 
@@ -42,7 +42,7 @@ static void press(const GxWindowHost *host) {
   static int last_knob = -1;
   static double last_press;
 
-  if (gx_gig_bar_click(host, mouse.x, mouse.y))
+  if (gx_rig_bar_click(host, mouse.x, mouse.y))
     return;
 
   if (gx_top_bar_click(host, mouse.x, mouse.y) ||
@@ -121,7 +121,7 @@ void gx_knob_input(const GxWindowHost *host) {
     drag(host);
   was_pressed = pressed;
 
-  if (mouse.wheel != 0 && (gx_gig_bar_scroll(mouse.wheel) ||
+  if (mouse.wheel != 0 && (gx_rig_bar_scroll(mouse.wheel) ||
                            gx_file_list_scroll(mouse.wheel)))
     mouse.wheel = 0;
 

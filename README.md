@@ -41,9 +41,9 @@ a Wayland session.
   High Gain and Combo Rhythm. Choosing one sets its sound and starts from a clean one.
 - High Gain is a new engine module (`highgain`) following the lead channel of a published high gain head schematic. It is
   an early version, has only been judged by measurement, and is not affiliated with or endorsed by any amp maker.
-- Head, full gig and pedal views. Twelve built-in cabinets, with a choice of color, covering and cloth.
+- Head, full rig and pedal views. Twelve built-in cabinets, with a choice of color, covering and cloth.
 - Overdrive and Distortion pedals.
-- **Gigs** save a whole sound under a name and replace presets.
+- **Rigs** save a whole sound under a name and replace presets.
 - NAM Capture loads your own `.nam` file, and the amps that take one a cabinet impulse (`.wav`). None are included.
 - Input, Gate and Output, level meters and Mute.
 - Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
