@@ -48,8 +48,9 @@ a Wayland session.
 - Input, Gate and Output, level meters and Mute.
 - Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
 
-It is a work in progress, see [TODO.md](TODO.md). It needs Wayland. With session management (NSM),
-Live Play, hide-on-quit or a remote engine, the original window opens instead.
+It is a work in progress, see [TODO.md](TODO.md). It needs Wayland and does not use GTK. The original
+window, with its rack, tuner, MIDI learn, Live Play, session management (NSM) and remote engine, is gone. `--nogui`
+still runs the engine alone.
 
 Building needs [pengine](https://github.com/oscar0pavon/pengine), built beside this repository, with its pway and pfonts
 libraries. To try it without installing, build and run from `trunk`:
@@ -94,8 +95,6 @@ the GPL version 3 or later. See [trunk/COPYING](trunk/COPYING).
 - libboost-iostreams-dev,
 - libboost-thread-dev,
 - libeigen3-dev,
-- libgtk-3-dev,
-- libgtkmm-3.0-dev,
 - libjack-dev | libjack-jackd2-dev,
 - liblilv-dev,
 - liblrdf0-dev,
@@ -103,7 +102,6 @@ the GPL version 3 or later. See [trunk/COPYING](trunk/COPYING).
 - libfftw3-dev,
 - lv2-dev,
 - python3,
-- sassc,
 
 ## Hardware Optimization and Containerized Deployment
 

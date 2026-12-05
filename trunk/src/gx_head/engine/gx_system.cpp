@@ -517,9 +517,6 @@ CmdlineOptions::CmdlineOptions()
       nogui(false),
       rpcport(RPCPORT_DEFAULT),
       rpcaddress(),
-      onlygui(false),
-      liveplaygui(false),
-      hideonquit(false),
       mute(false),
       setbank(),
       cmdline_bank(),
@@ -611,18 +608,6 @@ CmdlineOptions::CmdlineOptions()
     opt_rpchost.set_long_name("rpchost");
     opt_rpchost.set_description("set hostname to connect to");
     opt_rpchost.set_arg_description("HOSTNAME");
-    Glib::OptionEntry opt_onlygui;
-    opt_onlygui.set_short_name('G');
-    opt_onlygui.set_long_name("onlygui");
-    opt_onlygui.set_description("start only GUI");
-    Glib::OptionEntry opt_liveplaygui;
-    opt_liveplaygui.set_short_name('L');
-    opt_liveplaygui.set_long_name("liveplaygui");
-    opt_liveplaygui.set_description("start with Live Play GUI");
-    Glib::OptionEntry opt_hideonquit;
-    opt_hideonquit.set_short_name('E');
-    opt_hideonquit.set_long_name("hideonquit");
-    opt_hideonquit.set_description("only hide GUI instead quit engine");
     Glib::OptionEntry opt_mute;
     opt_mute.set_short_name('M');
     opt_mute.set_long_name("mute");
@@ -649,9 +634,6 @@ CmdlineOptions::CmdlineOptions()
     main_group.add_entry(opt_nogui, nogui);
     main_group.add_entry(opt_rpcport, rpcport);
     main_group.add_entry(opt_rpchost, rpcaddress);
-    main_group.add_entry(opt_onlygui, onlygui);
-    main_group.add_entry(opt_liveplaygui, liveplaygui);
-    main_group.add_entry(opt_hideonquit, hideonquit);
     main_group.add_entry(opt_mute, mute);
     main_group.add_entry(opt_bank, setbank);
     main_group.add_entry(opt_tuner_tet, tuner_tet);
@@ -1006,16 +988,6 @@ void CmdlineOptions::process(int argc, char** argv) {
     } else if (skin.name.empty()) {
 	skin.set_default_skin_name();
     }
-    if (nogui && liveplaygui) {
-		throw Glib::OptionError(
-	    Glib::OptionError::BAD_VALUE,
-	    _("-N and -L cannot be used together"));
-	}
-    if (onlygui && !setbank.empty()) {
-		throw Glib::OptionError(
-	    Glib::OptionError::BAD_VALUE,
-	    _("-G and -b cannot be used together"));
-	}
     if (lterminal) {
 	GxLogger::get_logger().signal_message().connect(
 	    sigc::ptr_fun(log_terminal));

@@ -12,11 +12,11 @@ All commands run from `trunk/`.
 ./build/src/gx_head/guitarix -B src/gx_head/builder
 ```
 
-`-B` loads the glade files and artwork from the source tree. `/usr/bin/guitarix` is the installed build and does not include local changes.
+`-B` loads the models from the source tree. `/usr/bin/guitarix` is the installed build and does not include local changes.
 
 ## Amp window
 
-The main window, drawn with pengine, pway and pfonts, in the same program. `mainAmp` (`gx_main.cpp`) runs it with the engine on a Glib loop, without GTK or `MainWindow`; whatever the engine needs at startup belongs there. The classic GTK window, its splash and `mainProg` are only for NSM, Live Play, hide-on-quit and a remote engine (`needs_classic_window`). Without a Wayland seat, or when models fail to load, guitarix exits with an error. Closing the amp window quits.
+The main window, drawn with pengine, pway and pfonts, in the same program. `mainAmp` (`gx_main.cpp`) runs it with the engine on a Glib loop, without GTK or `MainWindow`; whatever the engine needs at startup belongs there. There is no GTK in the program: the old window, the remote engine and their glade files were removed. `libgxw`, `libgxwmm`, `rcstyles`, `pygxw` and `glade-gxw` stay in the tree but are not built. Without a Wayland seat, or when models fail to load, guitarix exits with an error. Closing the amp window quits.
 
 - C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
 - `gx_amp_scene.c` draws the amp. It looks through right handed matrices of its own, because the models are Z up and face -Y.
@@ -39,7 +39,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `main
 - Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
 - Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
 - The models fill much of `ENGINE_MEMORY` (384 MB); when it runs out the window stays black and pengine prints `Array growth failed` and hangs. The message is lost in a redirected log unless run with `stdbuf -oL`.
-- It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the GTK main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
+- It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the Glib main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
 - A working knob needs a `GxKnobName`, its name in `knob_names` (as in the layout file) and a parameter in `bindings`. Gain is also followed by `apply_gain`. A switched off knob is lit by `dim_lights` and its name faded.
 - The guitarix JSON-RPC `set` (`-p PORT`) takes switches as `0` or `1`, not `true`.
 - A headless `sway` seat has no pointer, and `swaymsg seat ... cursor` reaches no window. Testing the mouse takes a client of the `wlr-virtual-pointer` protocol.

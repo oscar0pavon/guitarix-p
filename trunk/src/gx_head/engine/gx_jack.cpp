@@ -75,9 +75,8 @@ void maybe_reexec_under_pipewire(int argc, char *argv[]) {
         return;
     }
     for (int i = 1; i < argc; ++i) {
-        if (strcmp(argv[i], "-G") == 0 || strcmp(argv[i], "--onlygui") == 0
-            || strncmp(argv[i], "-s", 2) == 0 || strncmp(argv[i], "--server-name", 13) == 0) {
-            return; // remote UI needs no jack, explicit server name is respected
+        if (strncmp(argv[i], "-s", 2) == 0 || strncmp(argv[i], "--server-name", 13) == 0) {
+            return; // explicit server name is respected
         }
     }
     if (uses_pipewire_jack() || !pipewire_is_running()) {

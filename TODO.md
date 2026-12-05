@@ -40,10 +40,12 @@ In this order:
 - [ ] pway: skip the data device when the compositor has no seat
 
 ## Removing the studio window
-The classic window is only left for NSM, Live Play, hide-on-quit and a remote engine.
+The classic window and GTK are gone.
 
 - [x] Start the amp window without GTK
-- [ ] Remove the classic window and its modes from the build, and GTK from `guitarix.h` and `wscript`
+- [x] Remove the classic window and its modes from the build, and GTK from `guitarix.h` and `wscript`
+- [ ] Tuner, and switching rigs from a footswitch
+- [ ] Delete the unbuilt `libgxw`, `libgxwmm`, `rcstyles`, `pygxw`, `glade-gxw` and the skin options
 - [ ] Without GTK: errors show only on the terminal, and guitarix quits when JACK does
 
 Done in this order:

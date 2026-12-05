@@ -17,10 +17,6 @@ def options(opt):
         help=('Do not build with bluez support for remote'
               ' / connection to Guitarix server instances  [Default: no]'))
     guitarix_prog.add_option(
-        '--no-nsm', action='store_const', default=False, const=True,
-        help=('Do not build with nsm support for remote'
-              ' / connection to NSM server instances  [Default: no]'))
-    guitarix_prog.add_option(
         '--jack-session', action='store_const', default=False, const=True,
         help=('Try to build with jack session support  [Default: no]'))
     guitarix_prog.add_option(
@@ -36,8 +32,6 @@ def configure(conf):
         conf.define("HAVE_AVAHI", 1)
     if not Options.options.no_bluez:
         conf.check_cfg(package='bluez', args='--cflags --libs', uselib_store='BLUEZ', mandatory=0)
-    if not Options.options.no_nsm:
-        conf.check_cfg(package='liblo', args='--cflags --libs', uselib_store='LIBLO', mandatory=0)
 
     configure_pengine(conf)
 
@@ -124,22 +118,6 @@ def build(bld):
 
     sources_gui = [
         './gui/machine.cpp',
-        './gui/ladspalist.cpp',
-        './gui/gx_stackbox_builder.cpp',
-        './gui/gx_main_window.cpp',
-        './gui/liveplay.cpp',
-        './gui/rack.cpp',
-        './gui/gx_preset_window.cpp',
-        './gui/gx_jack_options.cpp',
-        './gui/gx_ui_builder.cpp',
-        './gui/gx_gui_helpers.cpp',
-        './gui/gx_child_process.cpp',
-        './gui/gx_main_midi.cpp',
-        './gui/gx_jconv_settings.cpp',
-        './gui/gx_sequencer_settings.cpp',
-        './gui/gxw_mm_controllers.cpp',
-        './gui/gx_main_boxes.cpp',
-        './gui/gx_portmap.cpp',
         './gui/gx_amp_design.cpp',
         './gui/gx_rigs.cpp',
         './gui/gx_pengine_window.cpp',
@@ -147,14 +125,6 @@ def build(bld):
         ]
 
     builder_files = [
-        './builder/midi.glade',
-        './builder/midi_channel.glade',
-        './builder/ports.glade',
-        './builder/iredit.glade',
-        './builder/iredit_mono.glade',
-        './builder/jackstarter.glade',
-        './builder/mainpanel.glade',
-        './builder/ampbox.glade',
         './builder/studio3d_head_clean.glb',
         './builder/studio3d_knob_clean.glb',
         './builder/studio3d_head_blues.glb',
@@ -212,54 +182,6 @@ def build(bld):
         './builder/studio3d_pedal_dist.glb',
         './builder/studio3d_pedal_dist.layout',
         './builder/studio3d_label.ttf',
-        './builder/liveplay.glade',
-        './builder/ladspaliste.glade',
-        './builder/crybaby_ui.glade',
-        './builder/wah_ui.glade',
-        './builder/vibe_ui.glade',
-        './builder/vibe_stereo_ui.glade',
-        './builder/reversedelay_ui.glade',
-        './builder/gx_distortion_ui.glade',
-        './builder/gx_record_ui.glade',
-        './builder/gx_st_record_ui.glade',
-        './builder/gx_detune_ui.glade',
-        './builder/abgate_ui.glade',
-        './builder/amp.tonestack_ui.glade',
-        './builder/ampimpulse_ui.glade',
-        './builder/ampimpulse_st_ui.glade',
-        './builder/cabinet_ui.glade',
-        './builder/cabinet_stereo_ui.glade',
-        './builder/jconv_ui.glade',
-        './builder/jconv_st_ui.glade',
-        './builder/oscilloscope_ui.glade',
-        './builder/drumsequencer_ui.glade',
-        './builder/dubber_ui.glade',
-        './builder/dubber_st_ui.glade',
-        './builder/metronome_ui.glade',
-        './builder/nam_ui.glade',
-        './builder/snam_ui.glade',
-        './builder/mnam_ui.glade',
-        './builder/rtneural_ui.glade',
-        './builder/srtneural_ui.glade',
-        './builder/mrtneural_ui.glade',
-        './builder/tremolo_ui.glade',
-        './builder/pluginpreset_inputwindow.glade',
-        './builder/pluginpreset_listwindow.glade',
-        './builder/pluginpreset_connectwindow.glade',
-        './builder/selectinstance.glade',
-        './builder/Sequencer.glade',
-        './builder/vumeter_ui.glade',
-        './builder/vumeter_st_ui.glade',
-        './builder/poweramps_ui.glade',
-        './builder/menu.ui',
-        './builder/gx_plugins.png',
-        './builder/gx_rack.png',
-        './builder/gx_show.png',
-        './builder/gx_split.png',
-        './builder/gx_tuner.png',
-        './builder/gx_config.png',
-        './builder/gx_fold.png',
-        './builder/gx_fullscreen.png',
         ]
 
     incl = ['.',
@@ -281,18 +203,17 @@ def build(bld):
             cxxflags = bld.env.CXXFLAGS_cxxshlib + ['-DNEW_LADSPA', '-fvisibility=hidden'],
             source = sources_engine_shared,
             includes = incl,
-            use = ['GLIBMM','GIOMM','LILV','gxwmm_inc','ZITA_CONVOLVER','ZITA_RESAMPLER'],
+            use = ['GLIBMM','GIOMM','LILV','ZITA_CONVOLVER','ZITA_RESAMPLER'],
             )
 
     if not bld.env.STANDALONE:
         return
 
     if bld.env.HAVE_AVAHI:
-        sources_gui.append("gui/avahi_discover.cpp")
         sources_engine.append("engine/avahi_register.cpp")
     sources = sources_engine + sources_engine_shared + sources_gui
     uselib = ['JACK', 'SNDFILE', 'GTHREAD', 'GMODULE_EXPORT', 'CURL', 'LIBLO',
-              'GTK2', 'GTKMM', 'GIOMM', 'FFTW3', 'LRDF', 'LILV', 'BOOST_SYSTEM','BOOST_IOSTREAMS',
+              'GLIBMM', 'GIOMM', 'FFTW3', 'LRDF', 'LILV', 'BOOST_SYSTEM','BOOST_IOSTREAMS',
               'ZITA_CONVOLVER','ZITA_RESAMPLER']
     if bld.env.HAVE_AVAHI:
         uselib += ['AVAHI_GOBJECT', 'AVAHI_GLIB', 'AVAHI_CLIENT']
@@ -300,7 +221,6 @@ def build(bld):
         uselib.append('BLUEZ')
     if bld.env.HAVE_PLUGINLIB:
         uselib += ["plugins"]
-    uselib += ['gxwmm']
     uselib += ['libnam']
     uselib += ['librtneural']
     bld.stlib(

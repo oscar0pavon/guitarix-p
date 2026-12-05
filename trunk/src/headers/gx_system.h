@@ -427,9 +427,6 @@ private:
     bool nogui;
     int rpcport;
     Glib::ustring rpcaddress;
-    bool onlygui;
-    bool liveplaygui;
-    bool hideonquit;
     bool mute;
     Glib::ustring setbank;
     Glib::ustring cmdline_bank;
@@ -517,9 +514,7 @@ public:
     const Glib::ustring& get_rcset() const { return rcset; }
     bool get_clear_rc() const { return clear; }
     bool get_nogui() const { return nogui; }
-    bool get_liveplaygui() const { return liveplaygui; }
-    bool get_hideonquit() const { return hideonquit; }
-    void set_hideonquit(bool set) { hideonquit = set; }
+    bool get_log_terminal() const { return lterminal; }
     bool get_mute() const { return mute; }
     const Glib::ustring& get_setbank() { return setbank; }
     void set_bank_preset(const Glib::ustring& bank, const Glib::ustring& preset) {

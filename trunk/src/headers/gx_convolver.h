@@ -30,7 +30,7 @@
 #else
 #include "zita-convolver.h"
 #endif
-#include <gxwmm/gainline.h>
+#include "gx_gainline.h"
 
 #include <sndfile.hh>
 

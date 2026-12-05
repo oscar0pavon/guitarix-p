@@ -348,7 +348,6 @@ def configure(conf):
         conf.check_cfg(package='gmodule-export-2.0', args='--cflags --libs', uselib_store='GMODULE_EXPORT', mandatory=1)
         conf.check_cfg(package='libcurl', args=['--cflags','--libs','libcurl >= 7.26.0'], uselib_store='CURL', mandatory=1)
         conf.gxload('robotofont')
-        conf.gxload('sassc')
     else:
         conf.env['NO_MAIN'] = True
         opt.no_desktop_update = True
@@ -356,8 +355,6 @@ def configure(conf):
     if opt.standalone:
         conf.check_cfg(package='gthread-2.0', args=['--cflags','--libs','gthread-2.0 >= 2.24'], uselib_store='GTHREAD', mandatory=1)
         conf.check_cfg(package='glibmm-2.4', args=['--cflags','--libs','glibmm-2.4 >= 2.56'], uselib_store='GLIBMM', mandatory=1)
-        conf.check_cfg(package='gtk+-3.0', args=['--cflags','--libs','gtk+-3.0 >= 3.22'], uselib_store='GTK2', mandatory=1)
-        conf.check_cfg(package='gtkmm-3.0', args=['--cflags','--libs','gtkmm-3.0 >= 3.22'], uselib_store='GTKMM', mandatory=1)
         conf.check_cfg(package='giomm-2.4', args=['--cflags','--libs','giomm-2.4 >= 2.24'], uselib_store='GIOMM', mandatory=1)
 
     if opt.standalone:
@@ -423,14 +420,6 @@ def configure(conf):
     if conf.env["LV2"]:
         #opt.shared_lib = True;
         conf.recurse('src/LV2');
-
-    # config subdirs
-    if conf.env['STANDALONE'] or conf.env.GX_PYTHON_WRAPPER or conf.env.GX_GLADE_SUPPORT:
-        conf.recurse('pygxw')
-        conf.recurse('glade-gxw')
-        conf.recurse('libgxwmm')
-        conf.recurse('libgxw/gxw')
-        conf.recurse('rcstyles')
 
     if opt.jobs:
         conf.env['JOBS'] = str(opt.jobs)
@@ -587,15 +576,10 @@ def build(bld):
                     cxxflags = bld.env.CXXFLAGS_cxxshlib + ['-fvisibility=hidden'] + gccflags,
         )
     # process subfolders from here
-    bld.recurse('libgxw/gxw')
-    bld.recurse('libgxwmm')
-    bld.recurse('glade-gxw')
-    bld.recurse('pygxw')
     bld.recurse('src/NAM')
     bld.recurse('src/RTNeural')
     bld.recurse('src/faust')
     bld.recurse('src/plugins')
-    bld.recurse('rcstyles')
     bld.recurse('pixmaps')
     bld.recurse('src/gx_head')
     bld.recurse('src/LV2')
@@ -627,43 +611,23 @@ def build(bld):
         bld.install_files(bld.env['GX_METAINFO_DIR'], 'org.guitarix.guitarix.metainfo.xml', chmod=0o664)
 
         if not bld.env['DISABLE_NLS']:
-            if bld.env['HAVE_LIBLO']:
-                gen_desktop = bld(
-                    name      = 'nls',
-                    features  = "intltool_in",
-                    podir     = "po",
-                    flags     = ["-d", "-q", "-u"],
-                    source    = 'guitarix.desktop.in_nsm',
-                    target    = 'guitarix.desktop',
-                    install_path = "${DESKAPPS_DIR}/",
-                )
-            else:
-                gen_desktop = bld(
-                    name      = 'nls',
-                    features  = "intltool_in",
-                    podir     = "po",
-                    flags     = ["-d", "-q", "-u"],
-                    source    = 'guitarix.desktop.in',
-                    target    = 'guitarix.desktop',
-                    install_path = "${DESKAPPS_DIR}/",
-                )
+            bld(
+                name      = 'nls',
+                features  = "intltool_in",
+                podir     = "po",
+                flags     = ["-d", "-q", "-u"],
+                source    = 'guitarix.desktop.in',
+                target    = 'guitarix.desktop',
+                install_path = "${DESKAPPS_DIR}/",
+            )
         else:
-            if bld.env['HAVE_LIBLO']:
-                bld(name     = "guitarix_desktop",
-                    rule     = sub_file,
-                    source   = 'guitarix.desktop.in_nsm',
-                    target   = 'guitarix.desktop',
-                    sub_list = [('^_', '%s' % "")],
-                    install_path = "${DESKAPPS_DIR}/",
-                )
-            else:
-                bld(name     = "guitarix_desktop",
-                    rule     = sub_file,
-                    source   = 'guitarix.desktop.in',
-                    target   = 'guitarix.desktop',
-                    sub_list = [('^_', '%s' % "")],
-                    install_path = "${DESKAPPS_DIR}/",
-                )
+            bld(name     = "guitarix_desktop",
+                rule     = sub_file,
+                source   = 'guitarix.desktop.in',
+                target   = 'guitarix.desktop',
+                sub_list = [('^_', '%s' % "")],
+                install_path = "${DESKAPPS_DIR}/",
+            )
         if bld.is_install and not Options.options.destdir \
            and not bld.env["NO_UPDATE_DESKTOP_DATA_BASE"] \
            and not Options.options.no_desktop_update:
@@ -672,22 +636,6 @@ def build(bld):
                     ["update-desktop-database",
                      Utils.subst_vars("${DESKAPPS_DIR}", bld.env)])
             )
-
-    if bld.env["GX_LIB_DEV"]:
-        for fname in 'libgxw/gxw.pc', 'libgxwmm/gxwmm.pc':
-            bld(rule = sub_file,
-                source = fname+'.in',
-                target = fname,
-                sub_list = [('prefix=/path', 'prefix={env[PREFIX]}'.format(env=bld.env)),
-                            ('libdir=/path','libdir={env[LIBDIR]}'.format(env=bld.env)),
-                            ],
-                )
-            bld.install_files('${LIBDIR}/pkgconfig', fname)
-        bld.install_files('${PREFIX}/include/gxw',bld.srcnode.ant_glob('libgxw/gxw/*.h'))
-        bld.install_files('${PREFIX}/include','libgxw/gxw.h')
-        bld.install_files('${PREFIX}/include/gxwmm',bld.srcnode.ant_glob('libgxwmm/gxwmm-generated/*.h'))
-        bld.install_files('${PREFIX}/include/gxwmm',bld.srcnode.ant_glob('libgxwmm/gxwmm/*.h'))
-        bld.install_files('${PREFIX}/include','libgxwmm/gxwmm.h')
 
 ################################################################
 # other commands
