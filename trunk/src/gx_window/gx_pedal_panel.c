@@ -15,16 +15,18 @@
 #define BUTTON_HEIGHT 32.0f
 #define PANEL_LEFT 14.0f
 #define PANEL_TOP 140.0f
-#define CHIP_WIDTH 130.0f
-#define CHIP_HEIGHT 56.0f
+#define CHIP_WIDTH 100.0f
+#define CHIP_HEIGHT 118.0f
 #define GAP 8.0f
-#define HEADING 28.0f
+#define GROUP_GAP 14.0f
+#define HEADING 24.0f
+#define THUMB_HEIGHT 88.0f
 
-//as PEDALS of studio_shapes.py, brightened for a flat dot
-static const float paint[GX_PEDALS][3] = {{0.045f, 0.16f, 0.075f},
-                                          {0.17f, 0.028f, 0.022f},
-                                          {0.025f, 0.07f, 0.17f},
-                                          {0.085f, 0.035f, 0.14f}};
+//the drives stand before the amp and the effects after it, two of each
+enum { GROUP_SIZE = 2 };
+static const char *const groups[] = {"DRIVE - before the amp",
+                                     "EFFECTS - after the amp"};
+_Static_assert(GX_PEDALS == 2 * GROUP_SIZE, "the shelf has two groups");
 
 static atomic_bool open;
 static atomic_int held = -1;
@@ -39,15 +41,43 @@ static bool inside(float x, float y, float left, float top, float width,
          y <= (top + height) * u;
 }
 
+static float group_left(int group) {
+  return PANEL_LEFT + GAP +
+         group * (GROUP_SIZE * (CHIP_WIDTH + GAP) + GROUP_GAP);
+}
+
 static float chip_left(int pedal) {
-  return PANEL_LEFT + GAP + pedal * (CHIP_WIDTH + GAP);
+  return group_left(pedal / GROUP_SIZE) +
+         pedal % GROUP_SIZE * (CHIP_WIDTH + GAP);
 }
 
 static float panel_width(void) {
-  return GX_PEDALS * (CHIP_WIDTH + GAP) + GAP;
+  return GX_PEDALS * (CHIP_WIDTH + GAP) + GROUP_GAP + GAP;
 }
 
 static float panel_height(void) { return HEADING + CHIP_HEIGHT + GAP; }
+
+bool gx_pedal_panel_shelf(float *rect) {
+  float u = gx_unit();
+  rect[0] = PANEL_LEFT * u;
+  rect[1] = PANEL_TOP * u;
+  rect[2] = panel_width() * u;
+  rect[3] = panel_height() * u;
+  return atomic_load(&open) && gx_view() == GX_VIEW_PEDALS;
+}
+
+void gx_pedal_panel_place(int pedal, float *centre, float *height) {
+  float u = gx_unit();
+  centre[0] = (chip_left(pedal) + CHIP_WIDTH / 2) * u;
+  centre[1] = (PANEL_TOP + HEADING + 4 + THUMB_HEIGHT / 2) * u;
+  *height = THUMB_HEIGHT * u;
+}
+
+int gx_pedal_panel_held(float *centre) {
+  centre[0] = atomic_load(&held_x);
+  centre[1] = atomic_load(&held_y);
+  return gx_view() == GX_VIEW_PEDALS ? atomic_load(&held) : -1;
+}
 
 static bool on_board(int pedal) {
   int board[GX_PEDALS];
@@ -87,31 +117,17 @@ void gx_pedal_panel_draw(void) {
   centred("Pedals", shown ? dark : color, BUTTON_LEFT, BUTTON_WIDTH,
           BUTTON_TOP + BUTTON_HEIGHT / 2);
 
-  if (shown) {
-    gx_rect(false, PANEL_LEFT * u, PANEL_TOP * u, panel_width() * u,
-            panel_height() * u);
-    gx_outline(PANEL_LEFT * u, PANEL_TOP * u, panel_width() * u,
-               panel_height() * u);
-    text_at("Drag onto the board, or off it to remove", color, PANEL_LEFT + GAP,
-            PANEL_TOP + HEADING / 2);
-    text_at("x", color, PANEL_LEFT + panel_width() - 3 * GAP,
-            PANEL_TOP + HEADING / 2);
-    for (int i = 0; i < GX_PEDALS; i++) {
-      float left = chip_left(i), top = PANEL_TOP + HEADING;
-      bool taken = on_board(i);
-      gx_outline(left * u, top * u, CHIP_WIDTH * u, CHIP_HEIGHT * u);
-      gx_dot(paint[i], (left + CHIP_WIDTH / 2) * u, (top + 18) * u, 9 * u);
-      centred(gx_amp_scene_pedal_name(i), taken ? faded : color, left,
-              CHIP_WIDTH, top + CHIP_HEIGHT - 13);
-    }
-  }
-
-  int pedal = atomic_load(&held);
-  if (pedal >= 0) {
-    float x = atomic_load(&held_x), y = atomic_load(&held_y);
-    gx_dot(paint[pedal], x, y, 9 * u);
-    pe_text_draw(gx_amp_scene_pedal_name(pedal), color, x + 14 * u,
-                 y + pe_text_ascent() * 0.36f);
+  if (!shown)
+    return;
+  for (int group = 0; group < GX_PEDALS / GROUP_SIZE; group++)
+    text_at(groups[group], color, group_left(group), PANEL_TOP + HEADING / 2);
+  text_at("x", color, PANEL_LEFT + panel_width() - 2 * GAP,
+          PANEL_TOP + HEADING / 2);
+  for (int i = 0; i < GX_PEDALS; i++) {
+    float left = chip_left(i), top = PANEL_TOP + HEADING;
+    gx_outline(left * u, top * u, CHIP_WIDTH * u, CHIP_HEIGHT * u);
+    centred(gx_amp_scene_pedal_name(i), on_board(i) ? faded : color, left,
+            CHIP_WIDTH, top + CHIP_HEIGHT - 11);
   }
 }
 
@@ -155,7 +171,7 @@ bool gx_pedal_panel_click(float x, float y) {
                         panel_height()))
     return false;
 
-  if (inside(x, y, PANEL_LEFT + panel_width() - 5 * GAP, PANEL_TOP, 5 * GAP,
+  if (inside(x, y, PANEL_LEFT + panel_width() - 3 * GAP, PANEL_TOP, 3 * GAP,
              HEADING))
     atomic_store(&open, false);
   for (int i = 0; i < GX_PEDALS; i++)
@@ -185,6 +201,7 @@ void gx_pedal_panel_drag(float x, float y) {
   atomic_store(&held_x, x);
   atomic_store(&held_y, y);
   preview(x, y);
+  gx_amp_scene_changed();
 }
 
 void gx_pedal_panel_drop(const GxWindowHost *host) {

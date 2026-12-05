@@ -192,6 +192,7 @@ def build(bld):
         './builder/studio3d_pedal_delay.layout',
         './builder/studio3d_pedal_reverb.glb',
         './builder/studio3d_pedal_reverb.layout',
+        './builder/studio3d_shelf.glb',
         './builder/studio3d_label.ttf',
         ]
 

@@ -367,6 +367,17 @@ def export_board(path):
     export(path)
 
 
+#the tray of the pedal shelf, one world unit each way, which the window stretches
+def export_shelf(path):
+    empty_scene()
+    rim = art.material("shelf_rim", (0.09, 0.09, 0.1), 0.5, 0.6)
+    felt = art.material("shelf", (0.006, 0.006, 0.007), 1.0)
+    art.box(-50, -50, 50, 50, -4, -2, rim)
+    art.box(-49.4, -48.4, 49.4, 48.4, -2, 0, felt)
+    flatten_colors()
+    export(path)
+
+
 #cables of the board, in the canvas of a pedal at the size it is placed: x from
 #the middle of a gap or from the edge of an end pedal
 JACK_Y, JACK_Z, GAP_HALF = -60, -6, 42
@@ -460,6 +471,7 @@ def main():
         export_pedal(output, index, key)
     export_board(os.path.join(output, "studio3d_board.glb"))
     export_cables(output)
+    export_shelf(os.path.join(output, "studio3d_shelf.glb"))
     export_rug(os.path.join(output, "studio3d_rug.glb"))
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
     textures.write_all(output)

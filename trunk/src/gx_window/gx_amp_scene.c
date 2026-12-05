@@ -87,6 +87,19 @@ static PShadowMap view_depth;
 static PModel cab_models[GX_CAB_SHAPES];
 //a pedal is loaded and turned as a head is
 static Amp pedals[GX_PEDALS];
+//the small ones of the shelf and the one being dragged, and their tray
+static Amp shelved[GX_PEDALS], carried[GX_PEDALS];
+static PModel tray;
+//how far from the camera those stand
+#define TRAY_DISTANCE 2.0f
+#define THUMB_DISTANCE 1.9f
+#define CARRIED_DISTANCE 1.7f
+//than on the shelf
+#define CARRIED_GROWTH 1.6f
+//leaned back, to show they are not flat
+#define THUMB_LEAN_DEGREES 18.0f
+//of a pedal model
+#define PEDAL_HEIGHT 4.63f
 //which pedals stand on the board, from the left
 static atomic_int placed[GX_PEDALS] = {0, 1, 2, 3};
 static atomic_int placed_count = GX_PEDALS;
@@ -651,18 +664,73 @@ static int shown_units(Amp *units[]) {
   return count + 1;
 }
 
-static void draw_unit(Amp *unit, mat4 view, mat4 projection,
-                      VkCommandBuffer command, uint32_t image_index) {
-  mat4 place, matrix;
-  unit_matrix(unit, place);
-  draw_model(&unit->head, place, view, projection, &lights, command,
+static void draw_unit(Amp *unit, mat4 place, const PEnvironment *environment,
+                      mat4 view, mat4 projection, VkCommandBuffer command,
+                      uint32_t image_index) {
+  mat4 matrix;
+  draw_model(&unit->head, place, view, projection, environment, command,
              image_index);
   for (int i = 0; i < unit->knob_count; i++) {
     Knob *knob = &unit->knobs[i];
     knob_matrix(knob, matrix);
     glm_mat4_mul(place, matrix, matrix);
     draw_model(&knob->model, matrix, view, projection,
-               is_enabled(knob) ? &lights : &dim_lights, command, image_index);
+               is_enabled(knob) ? environment : &dim_lights, command,
+               image_index);
+  }
+}
+
+//facing the camera at a distance from it, over a point of the window. a size of
+//one covers a pixel there for each unit of the model
+static void before_camera(mat4 view, mat4 projection, const float *point,
+                          float distance, mat4 out, float *pixel) {
+  float x = 2 * point[0] / pe_window_width - 1;
+  float y = 2 * point[1] / pe_window_height - 1;
+  glm_mat4_inv(view, out);
+  glm_translate(out, (vec3){x * distance / projection[0][0],
+                            y * distance / projection[1][1], -distance});
+  *pixel = 2 * distance / fabsf(projection[1][1]) / pe_window_height;
+}
+
+static void draw_thumb(Amp *thumb, const float *point, float height,
+                       float distance, const PEnvironment *environment,
+                       mat4 view, mat4 projection, VkCommandBuffer command,
+                       uint32_t image_index) {
+  mat4 place;
+  float pixel;
+  before_camera(view, projection, point, distance, place, &pixel);
+  glm_rotate(place, glm_rad(-90 - THUMB_LEAN_DEGREES), (vec3){1, 0, 0});
+  glm_scale_uni(place, height * pixel / PEDAL_HEIGHT);
+  vec3 middle;
+  glm_vec3_add(thumb->knobs[0].position, (float *)pedal_middle, middle);
+  glm_vec3_negate(middle);
+  glm_translate(place, middle);
+  draw_unit(thumb, place, environment, view, projection, command, image_index);
+}
+
+static void draw_shelf(mat4 view, mat4 projection, VkCommandBuffer command,
+                       uint32_t image_index) {
+  float rect[4], point[2], height, pixel;
+  if (gx_pedal_panel_shelf(rect)) {
+    mat4 place;
+    float middle[2] = {rect[0] + rect[2] / 2, rect[1] + rect[3] / 2};
+    before_camera(view, projection, middle, TRAY_DISTANCE, place, &pixel);
+    glm_rotate(place, glm_rad(-90), (vec3){1, 0, 0});
+    glm_scale(place, (vec3){rect[2] * pixel, 1, rect[3] * pixel});
+    draw_model(&tray, place, view, projection, &lights, command, image_index);
+    for (int i = 0; i < GX_PEDALS; i++) {
+      gx_pedal_panel_place(i, point, &height);
+      draw_thumb(&shelved[i], point, height, THUMB_DISTANCE,
+                 slot_of(i) < 0 ? &lights : &dim_lights, view, projection,
+                 command, image_index);
+    }
+  }
+  int held = gx_pedal_panel_held(point);
+  if (held >= 0) {
+    gx_pedal_panel_place(held, (float[2]){0}, &height);
+    draw_thumb(&carried[held], point, height * CARRIED_GROWTH,
+               CARRIED_DISTANCE, &lights, view,
+               projection, command, image_index);
   }
 }
 
@@ -744,8 +812,13 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   }
   Amp *units[UNITS_MAX];
   int count = shown_units(units);
-  for (int i = 0; i < count; i++)
-    draw_unit(units[i], view, projection, *command, image_index);
+  for (int i = 0; i < count; i++) {
+    mat4 place;
+    unit_matrix(units[i], place);
+    draw_unit(units[i], place, &lights, view, projection, *command,
+              image_index);
+  }
+  draw_shelf(view, projection, *command, image_index);
 
   mat4 view_projection;
   glm_mat4_mul(projection, view, view_projection);
@@ -829,10 +902,13 @@ bool gx_amp_scene_load(const char *art_directory) {
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
       return false;
   for (int i = 0; i < GX_PEDALS; i++)
-    if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
+    if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key) ||
+        !load_amp(&shelved[i], art_directory, pedal_kinds[i].key) ||
+        !load_amp(&carried[i], art_directory, pedal_kinds[i].key))
       return false;
   if (!load_model(&board, art_directory, "studio3d_board.glb") ||
-      !load_model(&rug, art_directory, "studio3d_rug.glb"))
+      !load_model(&rug, art_directory, "studio3d_rug.glb") ||
+      !load_model(&tray, art_directory, "studio3d_shelf.glb"))
     return false;
   for (int i = 0; i < CABLES; i++)
     if (!place_model(&cables[i], art_directory,
