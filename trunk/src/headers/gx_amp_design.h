@@ -95,6 +95,11 @@ void match_level(gx_engine::GxMachineBase& machine);
 void apply_gain(gx_engine::GxMachineBase& machine);
 const AmpDesign& current_design(gx_engine::GxMachineBase& machine);
 void apply_design(gx_engine::GxMachineBase& machine, int index);
+
+// the pedals of the board from left to right, as the window numbers them
+std::vector<int> board_pedals(gx_engine::GxMachineBase& machine);
+// switches off the pedals taken from the board
+void arrange_board(gx_engine::GxMachineBase& machine, const std::vector<int>& pedals);
 std::string active_replacements(gx_engine::GxMachineBase& machine);
 
 // Keeps the engine in step with the ui.studio_* parameters and matches the

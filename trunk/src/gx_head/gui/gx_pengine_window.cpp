@@ -61,6 +61,12 @@ const Binding bindings[GX_KNOB_COUNT] = {
     {"gx_distortion.drive",     "gx_distortion.on_off", 0.6},
     {"gx_distortion.gain",      "gx_distortion.on_off", 2.0},
     {"gx_distortion.high_gain", "gx_distortion.on_off", 10},
+    {"dide.bpm",                "dide.on_off",          120},
+    {"dide.feedback",           "dide.on_off",          30},
+    {"dide.gain",               "dide.on_off",          40},
+    {"freeverb.RoomSize",       "freeverb.on_off",      0.5},
+    {"freeverb.wet_dry",        "freeverb.on_off",      25},
+    {"freeverb.damp",           "freeverb.on_off",      0.5},
     {"gain.gain",            "gain.on_off",          0.0},
     {"noise_gate.threshold", "noise_gate.on_off",    0.017},
     {"amp.out_master",       nullptr,                0.0},
@@ -150,7 +156,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
         show(knob);
     }
     for (const char *id : {"amp.tonestack.on_off", "con.on_off", "gain.on_off", "noise_gate.on_off",
-                           "ts9sim.on_off", "gx_distortion.on_off"}) {
+                           "ts9sim.on_off", "gx_distortion.on_off",
+                           "dide.on_off", "freeverb.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &PengineWindow::enable_knobs)));
     }
@@ -206,6 +213,11 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
         machine.signal_parameter_value<int>(id).connect(sigc::hide(sigc::slot<void>(finish)));
     }
     finish();
+    for (int slot = 1; slot <= GX_PEDALS; ++slot) {
+        machine.signal_parameter_value<int>("ui.rig_pedal_" + std::to_string(slot)).connect(
+            sigc::hide(sigc::mem_fun(*this, &PengineWindow::show_board)));
+    }
+    show_board();
     // other modules in the chain have no signal of their own to follow
     Glib::signal_timeout().connect(
         sigc::mem_fun(*this, &PengineWindow::show_options), warning_milliseconds);
@@ -230,7 +242,8 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
                                &PengineWindow::toggle, &PengineWindow::mute,
                                &PengineWindow::choose, &PengineWindow::pick,
                                &PengineWindow::power,
-                               &PengineWindow::bright};
+                               &PengineWindow::bright,
+                               &PengineWindow::arrange};
     closing = false;
     load_failed = false;
     ended.connect(sigc::mem_fun(*this, &PengineWindow::on_ended));
@@ -409,6 +422,21 @@ void PengineWindow::finish_picked(const std::string& name, bool loaded) {
     }
 }
 
+void PengineWindow::arrange(void *context, const int *pedals, int count) {
+    PengineWindow& window = *static_cast<PengineWindow*>(context);
+    {
+        std::lock_guard<std::mutex> lock(window.rig_mutex);
+        window.board.assign(pedals, pedals + count);
+        window.rearranged = true;
+    }
+    window.requested.emit();
+}
+
+void PengineWindow::show_board() {
+    const std::vector<int> pedals = gx_studio::board_pedals(machine);
+    gx_window_show_board(pedals.data(), pedals.size());
+}
+
 void PengineWindow::power(void *context) {
     PengineWindow& window = *static_cast<PengineWindow*>(context);
     window.power_requested = true;
@@ -580,6 +608,18 @@ void PengineWindow::apply_requests() {
         load.swap(rig_to_load);
         save.swap(rig_to_save);
         file.swap(picked);
+    }
+    std::vector<int> pedals;
+    bool arranging;
+    {
+        std::lock_guard<std::mutex> lock(rig_mutex);
+        pedals = board;
+        arranging = rearranged;
+        rearranged = false;
+    }
+    if (arranging) {
+        gx_studio::arrange_board(machine, pedals);
+        show_board();
     }
     if (!file.empty()) {
         open_picked(file);

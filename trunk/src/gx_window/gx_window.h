@@ -46,6 +46,12 @@ enum GxKnobName {
   GX_KNOB_DIST_DRIVE,
   GX_KNOB_DIST_LEVEL,
   GX_KNOB_DIST_HIGH,
+  GX_KNOB_DELAY_TEMPO,
+  GX_KNOB_DELAY_REPEATS,
+  GX_KNOB_DELAY_LEVEL,
+  GX_KNOB_REVERB_ROOM,
+  GX_KNOB_REVERB_MIX,
+  GX_KNOB_REVERB_DAMP,
   //of the top bar
   GX_KNOB_INPUT,
   GX_KNOB_GATE,
@@ -57,6 +63,9 @@ enum GxKnobName {
 enum { GX_AMP_COUNT = 9 };
 enum GxMeter { GX_METER_INPUT, GX_METER_OUTPUT, GX_METERS };
 enum GxLevel { GX_LEVEL_NORMAL, GX_LEVEL_HIGH, GX_LEVEL_CLIPPED };
+
+//the kinds of pedal, each on the board once at most
+enum { GX_PEDALS = 4 };
 
 //the floating panels
 enum GxPanel { GX_PANEL_AMP, GX_PANEL_CAB, GX_PANELS };
@@ -98,6 +107,8 @@ typedef struct GxWindowHost {
   //the switches on the faceplate
   void (*power)(void *context);
   void (*bright)(void *context);
+  //the pedals of the board from left to right
+  void (*arrange)(void *context, const int *pedals, int count);
 } GxWindowHost;
 
 //whether there is a Wayland display with a seat. pengine crashes or hangs
@@ -130,6 +141,8 @@ void gx_window_show_files(const char *title, const char *const *names,
 //0 is the cabinet's own of each
 void gx_window_show_cab_finish(int color, int covering, int cloth);
 void gx_window_show_switches(bool powered, int bright);
+//the pedals of the board from left to right
+void gx_window_show_board(const int *pedals, int count);
 void gx_window_close(void);
 
 #ifdef __cplusplus

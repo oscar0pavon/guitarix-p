@@ -57,6 +57,8 @@ private:
     std::atomic<bool> closing;
     std::atomic<bool> load_failed;
     std::string picked;
+    std::vector<int> board;
+    bool rearranged = false;
     // what the file list shows
     int browsing;
     std::string folder;
@@ -70,6 +72,8 @@ private:
     static void toggle(void *context, GxKnobName knob);
     static void mute(void *context);
     static void choose(void *context, int option, int step);
+    static void arrange(void *context, const int *pedals, int count);
+    void show_board();
     static void pick(void *context, const char *name);
     void browse(int option, const std::string& start);
     void show_files(const std::string& problem = "");

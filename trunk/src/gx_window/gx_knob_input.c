@@ -12,6 +12,7 @@
 #include "gx_file_list.h"
 #include "gx_rig_bar.h"
 #include "gx_options.h"
+#include "gx_pedal_panel.h"
 #include "gx_top_bar.h"
 
 #define DRAG_PIXELS 200.0f
@@ -53,6 +54,7 @@ static void press(const GxWindowHost *host) {
   if (gx_top_bar_click(host, mouse.x, mouse.y) ||
       gx_file_list_click(host, mouse.x, mouse.y) ||
       gx_options_click(host, mouse.x, mouse.y) ||
+      gx_pedal_panel_click(mouse.x, mouse.y) ||
       gx_faceplate_click(host, mouse.x, mouse.y) ||
       gx_amp_scene_pedal_click(host, mouse.x, mouse.y))
     return;
@@ -76,6 +78,8 @@ static void press(const GxWindowHost *host) {
   }
 
   int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);
+  if (knob < 0 && gx_pedal_panel_grab(mouse.x, mouse.y))
+    return;
   if (knob < 0) {
     static double last_empty;
     double pressed_at = seconds_now();
@@ -128,6 +132,11 @@ void gx_knob_input(const GxWindowHost *host) {
 
   if ((pressed || released) && !was_pressed)
     press(host);
+
+  if (pressed)
+    gx_pedal_panel_drag(mouse.x, mouse.y);
+  else
+    gx_pedal_panel_drop(host);
 
   if (!pressed) {
     dragged = -1;

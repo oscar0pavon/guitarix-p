@@ -25,6 +25,7 @@
 #include "gx_faceplate.h"
 #include "gx_file_list.h"
 #include "gx_options.h"
+#include "gx_pedal_panel.h"
 #include "gx_rig_bar.h"
 #include "gx_top_bar.h"
 #include "gx_knob_input.h"
@@ -85,13 +86,17 @@ static PShadowMap shadow;
 static PShadowMap view_depth;
 static PModel cab_models[GX_CAB_SHAPES];
 //a pedal is loaded and turned as a head is
-enum { PEDALS = 2 };
-static Amp pedals[PEDALS];
+static Amp pedals[GX_PEDALS];
+//which pedals stand on the board, from the left
+static atomic_int placed[GX_PEDALS] = {0, 1, 2, 3};
+static atomic_int placed_count = GX_PEDALS;
 static const struct {
   const char *key;
   const char *name;
-} pedal_kinds[PEDALS] = {{"pedal_od", "OVERDRIVE"},
-                         {"pedal_dist", "DISTORTION"}};
+} pedal_kinds[GX_PEDALS] = {{"pedal_od", "OVERDRIVE"},
+                         {"pedal_dist", "DISTORTION"},
+                         {"pedal_delay", "DELAY"},
+                         {"pedal_reverb", "REVERB"}};
 //from the first knob of a pedal, as PEDAL_KNOBS and build_pedal() place them
 static const float footswitch[3] = {0.52f, -0.34f, -2.6f};
 static const float pedal_lamp[3] = {1.13f, -0.08f, -2.6f};
@@ -111,10 +116,10 @@ enum { BOARD_SLOTS = 4 };
 #define BOARD_SLOT 3.0f
 //half of a pedal, where the leads of the two end ones start
 #define PEDAL_HALF 1.08f
-//a patch between each two pedals and a lead at either end
-enum { CABLES = PEDALS + 1 };
+//a lead at either end and a patch between each two pedals
+enum { CABLES = BOARD_SLOTS + 1 };
 static PModel cables[CABLES];
-_Static_assert((int)PEDALS <= (int)BOARD_SLOTS, "the board has no room");
+_Static_assert((int)GX_PEDALS <= (int)BOARD_SLOTS, "the board has no room");
 static PModel board;
 static PModel rug;
 //how far each cabinet shape is raised to meet the head, which ends at -3.6
@@ -156,6 +161,8 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "tri_bass",  "tri_mid",   "tri_treble",  "tri_master",  "tri_presence",
     "tri_resonance",
     "od_drive", "od_level", "od_tone", "dist_drive", "dist_level", "dist_high",
+    "delay_tempo", "delay_repeats", "delay_level",
+    "reverb_room", "reverb_mix",    "reverb_damp",
     //flat ones, not found in a layout
     "",       "",       ""};
 
@@ -206,9 +213,9 @@ bool gx_amp_scene_knob_enabled(int knob) {
 }
 
 //a head and the pedals
-enum { UNITS = PEDALS + 1 };
+enum { UNITS_MAX = GX_PEDALS + 1 };
 
-static void shown_units(Amp *units[]);
+static int shown_units(Amp *units[]);
 static bool moving;
 
 static bool is_enabled(const Knob *knob) {
@@ -268,7 +275,7 @@ static bool place_model(PModel *model, const char *directory,
   static struct {
     char name[64];
     PModel model;
-  } sources[2 * GX_AMP_COUNT + PEDALS + 4]; //and a knob and the cables
+  } sources[2 * GX_AMP_COUNT + GX_PEDALS + 4]; //and a knob and the cables
   static int source_count;
 
   for (int i = 0; i < source_count; i++)
@@ -354,17 +361,52 @@ static float slot_x(float slot) {
 }
 
 //cable 0 leads in, the last one out, and the others join two pedals
-static void cable_matrix(int cable, mat4 out) {
+static void cable_matrix(int cable, int count, mat4 out) {
   float x = cable == 0        ? slot_x(0) - PEDAL_HALF
-            : cable == PEDALS ? slot_x(PEDALS - 1) + PEDAL_HALF
-                              : slot_x(cable - 0.5f);
+            : cable == BOARD_SLOTS ? slot_x(count - 1) + PEDAL_HALF
+                                   : slot_x(cable - 0.5f);
   board_matrix(out);
   glm_translate(out, (vec3){x, 0, 0});
 }
 
+static bool has_cable(int cable, int count) {
+  return count > 0 && (cable < count || cable == BOARD_SLOTS);
+}
+
 static int pedal_of(const Amp *unit) {
-  for (int i = 0; i < PEDALS; i++)
+  for (int i = 0; i < GX_PEDALS; i++)
     if (unit == &pedals[i])
+      return i;
+  return -1;
+}
+
+int gx_amp_scene_board(int *out) {
+  int count = atomic_load(&placed_count);
+  for (int i = 0; i < count; i++)
+    out[i] = atomic_load(&placed[i]);
+  return count;
+}
+
+void gx_amp_scene_arrange(const int *order, int count) {
+  for (int i = 0; i < count; i++)
+    atomic_store(&placed[i], order[i]);
+  atomic_store(&placed_count, count);
+  gx_amp_scene_changed();
+}
+
+void gx_window_show_board(const int *order, int count) {
+  gx_amp_scene_arrange(order, count);
+}
+
+const char *gx_amp_scene_pedal_name(int pedal) {
+  return pedal_kinds[pedal].name;
+}
+
+static int slot_of(int pedal) {
+  int order[GX_PEDALS];
+  int count = gx_amp_scene_board(order);
+  for (int i = 0; i < count; i++)
+    if (order[i] == pedal)
       return i;
   return -1;
 }
@@ -377,12 +419,13 @@ static bool in_reach(const Amp *unit) {
 //where a head stands, as exported, or a pedal, in its slot of the board
 static void unit_matrix(const Amp *unit, mat4 out) {
   int pedal = pedal_of(unit);
-  if (pedal < 0) {
+  int slot = pedal < 0 ? -1 : slot_of(pedal);
+  if (slot < 0) {
     glm_mat4_identity(out);
     return;
   }
   board_matrix(out);
-  glm_translate(out, (vec3){slot_x(pedal), 0, 0});
+  glm_translate(out, (vec3){slot_x(slot), 0, 0});
   vec3 middle;
   glm_vec3_add((float *)unit->knobs[0].position, (float *)pedal_middle, middle);
   glm_vec3_negate(middle);
@@ -410,14 +453,33 @@ void gx_amp_scene_point(const float *world, float *out) {
   window_point(view_projection, world, out);
 }
 
+int gx_amp_scene_slot_at(float x, float y) {
+  for (int i = 0; i < BOARD_SLOTS; i++) {
+    mat4 matrix;
+    vec3 middle, next;
+    board_matrix(matrix);
+    glm_mat4_mulv3(matrix, (vec3){slot_x(i), 0, 0}, 1, middle);
+    glm_mat4_mulv3(matrix, (vec3){slot_x(i + 1), 0, 0}, 1, next);
+    float centre[2], beside[2];
+    gx_amp_scene_point(middle, centre);
+    gx_amp_scene_point(next, beside);
+    float spacing = beside[0] - centre[0];
+    //a pedal is some one and a half times as tall as its slot is wide
+    if (fabsf(x - centre[0]) <= spacing / 2 &&
+        fabsf(y - centre[1]) <= spacing * 0.8f)
+      return i;
+  }
+  return -1;
+}
+
 int gx_amp_scene_knob_at(float x, float y) {
   mat4 view, projection, view_projection;
   gx_camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  Amp *units[UNITS];
-  shown_units(units);
-  for (int unit = 0; unit < UNITS; unit++) {
+  Amp *units[UNITS_MAX];
+  int count = shown_units(units);
+  for (int unit = 0; unit < count; unit++) {
   const Amp *amp = units[unit];
   if (!in_reach(amp))
     continue;
@@ -476,10 +538,10 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
   bool on_pedals = gx_view() == GX_VIEW_PEDALS;
   pe_text_begin(command, target, image_index);
   PFontsFont *flat_font = pfonts_use_font(name_font);
-  Amp *units[UNITS];
-  shown_units(units);
+  Amp *units[UNITS_MAX];
+  int count = shown_units(units);
   //names wait for the camera to arrive, where their size is known
-  for (int unit = 0; unit < UNITS && !moving; unit++) {
+  for (int unit = 0; unit < count && !moving; unit++) {
     const Amp *amp = units[unit];
     //pedals are painted dark
     bool pedal = pedal_of(amp) >= 0;
@@ -511,6 +573,7 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
     gx_faceplate_draw(dark_plate ? light_ink : dark_ink,
                       dark_plate ? faded_light : faded_dark);
   pfonts_use_font(flat_font);
+  gx_pedal_panel_draw();
   gx_options_draw();
   gx_file_list_draw();
   gx_amp_selector_draw(atomic_load(&shown_amp), atomic_load(&shown_cab));
@@ -554,7 +617,9 @@ void gx_amp_scene_update(void) {
   gx_camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  const Amp *named = gx_view() == GX_VIEW_PEDALS ? &pedals[0] : current_amp();
+  const Amp *named = gx_view() == GX_VIEW_PEDALS && atomic_load(&placed_count)
+                         ? &pedals[atomic_load(&placed[0])]
+                         : current_amp();
   const Knob *first = &named->knobs[0];
   vec3 top, bottom_world, top_world;
   glm_vec3_add((float *)first->position, (vec3){0, 0, LABEL_HEIGHT}, top);
@@ -576,11 +641,14 @@ void gx_amp_scene_update(void) {
   pfonts_use_font(flat_font);
 }
 
-//the head, then the pedals
-static void shown_units(Amp *units[]) {
+//the head, then the pedals of the board
+static int shown_units(Amp *units[]) {
+  int order[GX_PEDALS];
+  int count = gx_amp_scene_board(order);
   units[0] = current_amp();
-  for (int i = 0; i < PEDALS; i++)
-    units[i + 1] = &pedals[i];
+  for (int i = 0; i < count; i++)
+    units[i + 1] = &pedals[order[i]];
+  return count + 1;
 }
 
 static void draw_unit(Amp *unit, mat4 view, mat4 projection,
@@ -617,7 +685,10 @@ static void draw_pedal_faces(void) {
   static const float lit[3] = {1.0f, 0.05f, 0.02f};
   static const float unlit[3] = {0.03f, 0.008f, 0.008f};
   vec3 ink = {0.8f, 0.76f, 0.69f};
-  for (int i = 0; i < PEDALS; i++) {
+  int order[GX_PEDALS];
+  int count = gx_amp_scene_board(order);
+  for (int slot = 0; slot < count; slot++) {
+    int i = order[slot];
     float centre[2];
     float radius = pedal_place(i, pedal_lamp, PEDAL_LAMP_RADIUS, centre);
     bool on = is_enabled(&pedals[i].knobs[0]);
@@ -634,7 +705,10 @@ bool gx_amp_scene_pedal_click(const GxWindowHost *host, float x, float y) {
   if (gx_view() != GX_VIEW_PEDALS)
     return false;
 
-  for (int i = 0; i < PEDALS; i++) {
+  int order[GX_PEDALS];
+  int count = gx_amp_scene_board(order);
+  for (int slot = 0; slot < count; slot++) {
+    int i = order[slot];
     float centre[2];
     float radius = pedal_place(i, footswitch, FOOTSWITCH_RADIUS, centre);
     if (glm_vec2_distance((vec2){x, y}, centre) <= radius) {
@@ -660,14 +734,17 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   board_matrix(matrix);
   draw_model(&board, matrix, view, projection, &lights, *command,
              image_index);
+  int pedal_count = atomic_load(&placed_count);
   for (int i = 0; i < CABLES; i++) {
-    cable_matrix(i, matrix);
+    if (!has_cable(i, pedal_count))
+      continue;
+    cable_matrix(i, pedal_count, matrix);
     draw_model(&cables[i], matrix, view, projection, &lights, *command,
                image_index);
   }
-  Amp *units[UNITS];
-  shown_units(units);
-  for (int i = 0; i < UNITS; i++)
+  Amp *units[UNITS_MAX];
+  int count = shown_units(units);
+  for (int i = 0; i < count; i++)
     draw_unit(units[i], view, projection, *command, image_index);
 
   mat4 view_projection;
@@ -676,8 +753,8 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
 }
 
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
-  Amp *units[UNITS];
-  shown_units(units);
+  Amp *units[UNITS_MAX];
+  int count = shown_units(units);
   PModel *cab = current_cab();
   mat4 matrix;
 
@@ -689,11 +766,14 @@ static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   pe_shadow_map_draw(map, command, &rug, matrix);
   board_matrix(matrix);
   pe_shadow_map_draw(map, command, &board, matrix);
+  int pedal_count = atomic_load(&placed_count);
   for (int i = 0; i < CABLES; i++) {
-    cable_matrix(i, matrix);
+    if (!has_cable(i, pedal_count))
+      continue;
+    cable_matrix(i, pedal_count, matrix);
     pe_shadow_map_draw(map, command, &cables[i], matrix);
   }
-  for (int unit = 0; unit < UNITS; unit++) {
+  for (int unit = 0; unit < count; unit++) {
     mat4 place;
     unit_matrix(units[unit], place);
     pe_shadow_map_draw(map, command, &units[unit]->head, place);
@@ -748,7 +828,7 @@ bool gx_amp_scene_load(const char *art_directory) {
   for (int i = 0; i < GX_AMP_COUNT; i++)
     if (!load_amp(&amps[i], art_directory, gx_amp_key(i)))
       return false;
-  for (int i = 0; i < PEDALS; i++)
+  for (int i = 0; i < GX_PEDALS; i++)
     if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
       return false;
   if (!load_model(&board, art_directory, "studio3d_board.glb") ||
@@ -757,7 +837,7 @@ bool gx_amp_scene_load(const char *art_directory) {
   for (int i = 0; i < CABLES; i++)
     if (!place_model(&cables[i], art_directory,
                      i == 0        ? "studio3d_cable_left.glb"
-                     : i == PEDALS ? "studio3d_cable_right.glb"
+                     : i == BOARD_SLOTS ? "studio3d_cable_right.glb"
                                    : "studio3d_cable_patch.glb"))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)

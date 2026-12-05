@@ -69,6 +69,13 @@ const std::pair<const char*, float> clean_slate[] = {
     {"gx_distortion.level", 0.01},
     {"gx_distortion.high_gain", 10},
     {"gx_distortion.wet_dry", 100},
+    {"dide.bpm", 120},
+    {"dide.feedback", 30},
+    {"dide.level", 100},
+    {"dide.gain", 40},
+    {"freeverb.RoomSize", 0.5},
+    {"freeverb.damp", 0.5},
+    {"freeverb.wet_dry", 25},
     {"cab.Level", 1.0},
     {"cab.bass", 0.0},
     {"cab.treble", 0.0},
@@ -179,6 +186,38 @@ float unit_energy_gain(SndfileHandle file) {
         energy += samples[i] * samples[i];
     }
     return energy > 0 ? 1 / std::sqrt(energy) : 1;
+}
+
+// in the window's order. Echoes and reverb follow the amp
+struct Pedal {
+    const char *unit;
+    bool after_amp;
+};
+
+const Pedal pedal_units[] = {
+    {"ts9sim", false}, {"gx_distortion", false}, {"dide", true}, {"freeverb", true},
+};
+const int pedal_kinds = std::size(pedal_units);
+
+std::string slot_id(int slot) {
+    return "ui.rig_pedal_" + std::to_string(slot + 1);
+}
+
+// the chain on either side of the amp runs as the board does, from the left
+void place_pedals(gx_engine::GxMachineBase& machine) {
+    const std::vector<int> board = board_pedals(machine);
+    for (int slot = 0; slot < static_cast<int>(board.size()); ++slot) {
+        const Pedal& pedal = pedal_units[board[slot]];
+        const std::string unit = pedal.unit;
+        select(machine, (unit + ".pp").c_str(), pedal.after_amp ? "post" : "pre");
+        machine.set_parameter_value(unit + ".position",
+                                    pedal.after_amp ? 100 + 10 * slot : 10 + slot);
+    }
+}
+
+bool on_board(gx_engine::GxMachineBase& machine, int pedal) {
+    const std::vector<int> board = board_pedals(machine);
+    return std::find(board.begin(), board.end(), pedal) != board.end();
 }
 
 } // namespace
@@ -416,20 +455,43 @@ const AmpDesign& current_design(gx_engine::GxMachineBase& machine) {
     return amp_designs.at(machine.get_parameter_value<int>(amp_design_id));
 }
 
+std::vector<int> board_pedals(gx_engine::GxMachineBase& machine) {
+    std::vector<int> board;
+    for (int slot = 0; slot < pedal_kinds; ++slot) {
+        const int pedal = machine.get_parameter_value<int>(slot_id(slot)) - 1;
+        if (pedal >= 0 && std::find(board.begin(), board.end(), pedal) == board.end()) {
+            board.push_back(pedal);
+        }
+    }
+    return board;
+}
+
+void arrange_board(gx_engine::GxMachineBase& machine, const std::vector<int>& pedals) {
+    for (int slot = 0; slot < pedal_kinds; ++slot) {
+        machine.set_parameter_value(
+            slot_id(slot), slot < static_cast<int>(pedals.size()) ? pedals[slot] + 1 : 0);
+    }
+    for (int i = 0; i < pedal_kinds; ++i) {
+        if (std::find(pedals.begin(), pedals.end(), i) == pedals.end()) {
+            machine.set_parameter_value(std::string(pedal_units[i].unit) + ".on_off", false);
+        }
+    }
+}
+
 void apply_design(gx_engine::GxMachineBase& machine, int index) {
     const AmpDesign& design = amp_designs.at(index);
     switch_off_effects(machine);
     for (const auto& setting : clean_slate) {
         machine.set_parameter_value(setting.first, setting.second);
     }
-    select(machine, "ts9sim.pp", "pre");
-    select(machine, "gx_distortion.pp", "pre");
-    machine.set_parameter_value("ts9sim.position", 10);
-    machine.set_parameter_value("gx_distortion.position", 12);
+    place_pedals(machine);
     machine.set_parameter_value("ts9sim.drive", design.overdrive.drive);
-    machine.set_parameter_value("ts9sim.on_off", design.overdrive.on);
+    machine.set_parameter_value("ts9sim.on_off", design.overdrive.on && on_board(machine, 0));
     machine.set_parameter_value("gx_distortion.drive", design.distortion.drive);
-    machine.set_parameter_value("gx_distortion.on_off", design.distortion.on);
+    machine.set_parameter_value("gx_distortion.on_off",
+                                design.distortion.on && on_board(machine, 1));
+    machine.set_parameter_value("dide.on_off", false);
+    machine.set_parameter_value("freeverb.on_off", false);
     select(machine, "tube.select", design.tubes);
     select(machine, "amp.tonestack.select", design.tonestack);
     select(machine, "cab.select", design.cabinet);
@@ -490,6 +552,13 @@ std::string active_replacements(gx_engine::GxMachineBase& machine) {
 }
 
 AmpFollower::AmpFollower(gx_engine::GxMachineBase& machine_): machine(machine_) {
+    for (int i = 0; i < pedal_kinds; ++i) {
+        machine.signal_parameter_value<int>(slot_id(i)).connect(
+            sigc::hide(sigc::bind(sigc::ptr_fun(place_pedals), sigc::ref(machine))));
+        machine.signal_parameter_value<bool>(std::string(pedal_units[i].unit) + ".on_off").connect(
+            sigc::hide(sigc::bind(sigc::ptr_fun(place_pedals), sigc::ref(machine))));
+    }
+    place_pedals(machine);
     machine.signal_parameter_value<float>(studio_gain_id).connect(
         sigc::hide(sigc::mem_fun(*this, &AmpFollower::follow_gain)));
     machine.signal_parameter_value<float>(studio_output_id).connect(

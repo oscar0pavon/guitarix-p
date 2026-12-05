@@ -25,7 +25,8 @@ In this order:
 - [x] Head only view and full rig view
 - [x] Pedal board with cables in the rig view, and a camera the mouse moves a few degrees
 - [x] The camera glides between views, and the pedals view is a close-up of the board
-- [ ] A way to add pedals to the board, with more slots or a second row
+- [x] Drag pedals from a floating shelf to build the board
+- [ ] More kinds of pedal, with more slots or a second row
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute
@@ -89,7 +90,10 @@ Also:
 ## Pedal board
 - [ ] Judge the pedal settings of each amp by ear with a real guitar
 - [ ] Check noise and feedback on Modern Metal
-- [ ] Compressor, chorus or phaser, delay and reverb
+- [x] Delay and reverb after the amp
+- [ ] Judge delay and reverb by ear
+- [ ] Compressor, chorus or phaser
+- [ ] Draw the cables as the effects loop the delay and reverb stand for, input on the right of a pedal
 
 ## High Gain amp
 - [ ] Judge Combo Rhythm (clean and crunch) by ear
@@ -114,7 +118,7 @@ Also:
 ## Metalcore
 - [ ] Set up a High Gain sound for it: boost, gate and a V30 impulse
 - [ ] Overdrive settings of the Rectifier from the TS808 capture
-- [ ] Delay and reverb in the pedals view
+- [x] Delay and reverb in the pedals view
 - [ ] Doubler for a wider sound
 - [ ] ENGL and Diezel amps (need schematics or captures)
 

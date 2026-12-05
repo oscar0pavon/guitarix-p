@@ -313,6 +313,8 @@ def export_cabinet(path, shape):
 PEDALS = {
     "od": (("od_drive", "DRIVE"), ("od_level", "LEVEL"), ("od_tone", "TONE")),
     "dist": (("dist_drive", "DIST"), ("dist_level", "LEVEL"), ("dist_high", "HIGH")),
+    "delay": (("delay_tempo", "TEMPO"), ("delay_level", "LEVEL"), ("delay_repeats", "REPEAT")),
+    "reverb": (("reverb_room", "ROOM"), ("reverb_mix", "MIX"), ("reverb_damp", "DAMP")),
 }
 #the places of the knobs on a pedal, in its own canvas, and the face they sit on
 PEDAL_KNOBS, PEDAL_FACE, PEDAL_KNOB_RADIUS = ((55, 85), (135, 85), (95, 180)), 20, 24
