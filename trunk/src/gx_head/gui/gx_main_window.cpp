@@ -2483,52 +2483,34 @@ void MainWindow::hide_extended_settings() {
     }
 }
 
+bool MainWindow::uses_amp_window(const gx_system::CmdlineOptions& options,
+                                 const NsmSignals& nsmsig) {
+    return !nsmsig.nsm_session_control && !options.get_liveplaygui() && !options.get_hideonquit();
+}
+
 void MainWindow::show_main_window() {
     gx_engine::GxMachine *local = dynamic_cast<gx_engine::GxMachine*>(&machine);
-    if (nsmsig.nsm_session_control || options.get_liveplaygui() || options.get_hideonquit() ||
-        options.get_classic_window() || !local) {
+    if (!local || !uses_amp_window(options, nsmsig)) {
         bld.window->show();
         return;
     }
     if (!gx_window_available()) {
-        bld.window->show();
-        gx_print_error("window", "the amp window needs a Wayland session, opening the classic one");
-        return;
+        gx_print_fatal("window", "the amp window needs a Wayland session");
     }
     amp_follower = std::make_unique<gx_studio::AmpFollower>(machine);
     amp_window = std::make_unique<PengineWindow>(machine);
-    amp_window_open = true;
     amp_window->signal_closed().connect(
         sigc::mem_fun(*this, &MainWindow::on_amp_window_closed));
     amp_window->signal_failed().connect(
         sigc::mem_fun(*this, &MainWindow::on_amp_window_failed));
-    amp_window->signal_classic().connect(
-        sigc::mem_fun(*this, &MainWindow::show_classic_window));
-}
-
-void MainWindow::show_classic_window() {
-    bld.window->present();
-}
-
-bool MainWindow::on_classic_delete() {
-    if (amp_window_open) {
-        bld.window->hide();
-        return true;
-    }
-    return on_quit();
 }
 
 void MainWindow::on_amp_window_closed() {
-    amp_window_open = false;
-    if (on_quit()) {
-        show_classic_window();
-    }
+    on_quit();
 }
 
 void MainWindow::on_amp_window_failed() {
-    amp_window_open = false;
-    show_classic_window();
-    gx_print_error("window", "the amp window cannot load its models, opening the classic one");
+    gx_print_fatal("window", "the amp window cannot load its models");
 }
 
 void MainWindow::run() {
@@ -2740,7 +2722,7 @@ MainWindow::MainWindow(gx_engine::GxMachineBase& machine_, gx_system::CmdlineOpt
     bld.window->signal_window_state_event().connect(
 	sigc::mem_fun(*this, &MainWindow::on_window_state_changed));
     bld.window->signal_delete_event().connect(
-	sigc::hide(sigc::mem_fun(this, &MainWindow::on_classic_delete)));
+	sigc::hide(sigc::mem_fun(this, &MainWindow::on_quit)));
     bld.window->signal_configure_event().connect_notify(
 	sigc::mem_fun(*this, &MainWindow::on_configure_event));
     bld.window->signal_visibility_notify_event().connect(

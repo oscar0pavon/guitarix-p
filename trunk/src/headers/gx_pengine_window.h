@@ -53,9 +53,7 @@ private:
     std::string gig_to_save;
     sigc::signal<void> closed;
     sigc::signal<void> failed;
-    sigc::signal<void> classic_requested;
     Glib::Dispatcher ended;
-    Glib::Dispatcher classic_pressed;
     std::atomic<bool> closing;
     std::atomic<bool> load_failed;
     std::string picked;
@@ -80,7 +78,6 @@ private:
     void check_capture(const std::string& name, const std::string& path);
     static void power(void *context);
     static void bright(void *context);
-    static void classic(void *context);
     void on_ended();
     void apply_option(int option, int step);
     bool show_options();
@@ -107,8 +104,6 @@ public:
     sigc::signal<void>& signal_closed() { return closed; }
     // it could not load its files and is gone
     sigc::signal<void>& signal_failed() { return failed; }
-    // the classic window was asked for
-    sigc::signal<void>& signal_classic() { return classic_requested; }
 };
 
 #endif // GX_PENGINE_WINDOW_H

@@ -425,7 +425,6 @@ private:
     std::string loop_dir;
     Glib::ustring rcset;
     bool nogui;
-    bool classic_window;
     int rpcport;
     Glib::ustring rpcaddress;
     bool onlygui;
@@ -518,7 +517,6 @@ public:
     const Glib::ustring& get_rcset() const { return rcset; }
     bool get_clear_rc() const { return clear; }
     bool get_nogui() const { return nogui; }
-    bool get_classic_window() const { return classic_window; }
     bool get_liveplaygui() const { return liveplaygui; }
     bool get_hideonquit() const { return hideonquit; }
     void set_hideonquit(bool set) { hideonquit = set; }

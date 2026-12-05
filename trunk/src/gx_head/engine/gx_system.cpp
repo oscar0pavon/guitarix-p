@@ -515,7 +515,6 @@ CmdlineOptions::CmdlineOptions()
       loop_dir(),
       rcset(shellvar("GUITARIX_RC_STYLE")),
       nogui(false),
-      classic_window(false),
       rpcport(RPCPORT_DEFAULT),
       rpcaddress(),
       onlygui(false),
@@ -602,9 +601,6 @@ CmdlineOptions::CmdlineOptions()
     opt_nogui.set_short_name('N');
     opt_nogui.set_long_name("nogui");
     opt_nogui.set_description("start without GUI");
-    Glib::OptionEntry opt_classic_window;
-    opt_classic_window.set_long_name("classic");
-    opt_classic_window.set_description("open the classic window instead of the amp window");
     Glib::OptionEntry opt_rpcport;
     opt_rpcport.set_short_name('p');
     opt_rpcport.set_long_name("rpcport");
@@ -651,7 +647,6 @@ CmdlineOptions::CmdlineOptions()
     opt_tuner_feedback.set_description("send tuner midi feedback");
     main_group.add_entry(opt_version, version);
     main_group.add_entry(opt_nogui, nogui);
-    main_group.add_entry(opt_classic_window, classic_window);
     main_group.add_entry(opt_rpcport, rpcport);
     main_group.add_entry(opt_rpchost, rpcaddress);
     main_group.add_entry(opt_onlygui, onlygui);

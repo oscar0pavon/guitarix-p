@@ -925,9 +925,11 @@ static void mainProg(int argc, char *argv[]) {
     }
     GxSplashBox * Splash = NULL;
 #ifdef NDEBUG
-    Splash =  new GxSplashBox(options.get_pixmap_filepath("gx_splash.png"));
-    GxLogger::get_logger().signal_message().connect(
-    sigc::mem_fun(Splash, &GxSplashBox::on_message));
+    if (frontend || !MainWindow::uses_amp_window(options, nsmsig)) {
+        Splash = new GxSplashBox(options.get_pixmap_filepath("gx_splash.png"));
+        GxLogger::get_logger().signal_message().connect(
+            sigc::mem_fun(Splash, &GxSplashBox::on_message));
+    }
     g_log_set_handler("Gtk",G_LOG_LEVEL_WARNING,null_handler,NULL);
 #endif
     GxExit::get_instance().signal_msg().connect(

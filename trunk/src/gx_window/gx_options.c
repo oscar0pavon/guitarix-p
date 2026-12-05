@@ -141,8 +141,6 @@ void gx_options_draw(void) {
     centred(names[panel], panel == open ? dark : color, button_left(panel),
             BUTTON_WIDTH, TOP);
   }
-  box(button_left(GX_PANELS), TOP, BUTTON_WIDTH, HEIGHT);
-  centred("Classic", color, button_left(GX_PANELS), BUTTON_WIDTH, TOP);
   if (warning[0])
     text_at(warning, amber, LEFT, TOP + HEIGHT + GAP);
   //the file list stands where the panel is
@@ -160,11 +158,6 @@ bool gx_options_click(const GxWindowHost *host, float x, float y) {
       gx_amp_scene_changed();
       return true;
     }
-
-  if (inside(x, y, button_left(GX_PANELS), TOP, BUTTON_WIDTH, HEIGHT)) {
-    host->classic(host->context);
-    return true;
-  }
 
   int open = atomic_load(&open_panel), chosen = -1;
   bool opens = false;

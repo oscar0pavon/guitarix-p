@@ -846,7 +846,6 @@ private:
     GxActions actions;
     std::unique_ptr<gx_studio::AmpFollower> amp_follower;
     std::unique_ptr<PengineWindow> amp_window;
-    bool amp_window_open = false;
     PluginDict plugin_dict;
     int oldpos;
     int scrl_size_x;
@@ -888,8 +887,6 @@ private:
     void maybe_change_resizable(void);
     void on_show_rack();
     void show_main_window();
-    void show_classic_window();
-    bool on_classic_delete();
     void on_amp_window_closed();
     void on_amp_window_failed();
     void on_preset_action();
@@ -989,6 +986,7 @@ private:
     void set_midiout();
 public:
     Glib::RefPtr<Gtk::SizeGroup> left_column;
+    static bool uses_amp_window(const gx_system::CmdlineOptions& options, const NsmSignals& nsmsig);
     MainWindow(gx_engine::GxMachineBase& machine, gx_system::CmdlineOptions& options, NsmSignals& nsmsig, GxTheme& theme,
 	       Gtk::Window *splash, const Glib::ustring& title);
     ~MainWindow();

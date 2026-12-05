@@ -47,10 +47,9 @@ a Wayland session.
 - NAM Capture loads your own `.nam` file, and the amps that take one a cabinet impulse (`.wav`). None are included.
 - Input, Gate and Output, level meters and Mute.
 - Drag a knob up or down (Shift for fine adjustment), scroll over it, or double-click to reset it.
-- **Classic** opens the original window with the rack and all other features.
 
-It is a work in progress, see [TODO.md](TODO.md). Without Wayland, and with `--classic`, session management (NSM),
-Live Play or hide-on-quit, the classic window opens instead.
+It is a work in progress, see [TODO.md](TODO.md). It needs Wayland. With session management (NSM),
+Live Play, hide-on-quit or a remote engine, the original window opens instead.
 
 Building needs [pengine](https://github.com/oscar0pavon/pengine), built beside this repository, with its pway and pfonts
 libraries. To try it without installing, build and run from `trunk`:

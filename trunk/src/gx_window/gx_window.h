@@ -98,8 +98,6 @@ typedef struct GxWindowHost {
   //the switches on the faceplate
   void (*power)(void *context);
   void (*bright)(void *context);
-  //open the classic window
-  void (*classic)(void *context);
 } GxWindowHost;
 
 //whether there is a Wayland display with a seat. pengine crashes or hangs

@@ -230,11 +230,10 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
                                &PengineWindow::toggle, &PengineWindow::mute,
                                &PengineWindow::choose, &PengineWindow::pick,
                                &PengineWindow::power,
-                               &PengineWindow::bright, &PengineWindow::classic};
+                               &PengineWindow::bright};
     closing = false;
     load_failed = false;
     ended.connect(sigc::mem_fun(*this, &PengineWindow::on_ended));
-    classic_pressed.connect(classic_requested.make_slot());
     thread = std::thread([this, art, host] {
         load_failed = !gx_window_run(art.c_str(), host);
         if (!closing) {
@@ -264,10 +263,6 @@ void PengineWindow::on_ended() {
     } else {
         closed();
     }
-}
-
-void PengineWindow::classic(void *context) {
-    static_cast<PengineWindow*>(context)->classic_pressed.emit();
 }
 
 void PengineWindow::turn(void *context, GxKnobName knob, float position) {

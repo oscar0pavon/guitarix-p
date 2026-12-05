@@ -16,7 +16,7 @@ All commands run from `trunk/`.
 
 ## Amp window
 
-The main window, drawn with pengine, pway and pfonts, in the same program. `MainWindow::show_main_window` opens it; the classic GTK window stays behind its Classic button and opens instead with `--classic`, NSM, Live Play, hide-on-quit, a remote engine, no Wayland seat, or models that fail to load. Closing the amp window quits.
+The main window, drawn with pengine, pway and pfonts, in the same program. `MainWindow::show_main_window` opens it, without a splash screen; `MainWindow` stays hidden behind it. The classic GTK window only shows with NSM, Live Play, hide-on-quit or a remote engine (`uses_amp_window`). Without a Wayland seat, or when models fail to load, guitarix exits with an error. Closing the amp window quits.
 
 - C code in `src/gx_window`, built as a library. `gx_window.h` is its whole interface; C++ never includes pengine headers.
 - `gx_amp_scene.c` draws the amp. It looks through right handed matrices of its own, because the models are Z up and face -Y.
