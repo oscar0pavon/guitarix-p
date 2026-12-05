@@ -33,10 +33,12 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `main
 - `gx_file_list.c` is the file browser. The window only shows names; the host lists the folder and loads what `pick` names. NAM loads on a timer, so `check_capture` looks at `nam.loadfile` later.
 - `gx_window_show_cab(GX_CAB_COUNT)` means an impulse is the cabinet: a 4x12 with no icon selected.
 - The pedals are loaded as amps are (`studio3d_pedal_<key>.layout`). They work in a view of their own; the rig view shows them on a board with cables, only to look at (`unit_matrix`, `board_matrix`, `cable_matrix`). A new pedal needs an entry in `pedal_kinds` and `PEDALS`; the board has `BOARD_SLOTS` places, which `BOARD_SLOTS` and `BOARD_SLOT` in the export script follow.
-- Dragging the empty part of the rig view moves its camera a few degrees (`gx_amp_scene_orbit`); a double click there faces it front again. `PEDALS` in the export script and `pedal_kinds` in `gx_amp_scene.c` follow `bindings`; footswitch and lamp are offsets from the first knob, and a footswitch toggles that knob's module.
+- The rig view starts turned a little (`RIG_YAW_DEGREES`) to show depth; dragging its empty part moves the camera (`gx_amp_scene_orbit`) and a double click returns. The head view is straight.
+- In the rig view the board peeks in beside the cabinet, on a rug. `cab_lifts`, `cab_forward` and `floors` (`gx_amp_scene.c`) seat each cabinet shape under the head and follow the exported shapes (`HEAD_BACK`, `CAB_BACK`, `SLANT_DEGREES`).
 - Three views, `GxView`: the head alone, the rig and the pedals. Each has a row in `framings` (`gx_amp_scene.c`); the cabinet icons only exist in the rig view, while the cabinet itself also shows under the head in the head view.
 - The window draws at 30 frames a second and drops to 10 when nothing changes; full rate took most of the GPU. Anything new the host shows must count in `changes`.
 - To measure the GPU load of the window alone, read `drm-engine-gfx` in `/proc/PID/fdinfo`.
+- Heads and cabinets this fork added are lettered Guitarix-P (`FORK_NAME`, `maker` in `studio_shapes.py`); only the amps on what came with guitarix (the four tube model amps and NAM Capture) say Guitarix.
 - Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
 - Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
 - The models fill much of `ENGINE_MEMORY` (384 MB); when it runs out the window stays black and pengine prints `Array growth failed` and hangs. The message is lost in a redirected log unless run with `stdbuf -oL`.

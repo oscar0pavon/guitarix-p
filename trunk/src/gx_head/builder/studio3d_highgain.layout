@@ -1,4 +1,4 @@
-studio3d_head_metal.glb studio3d_knob_metal.glb
+studio3d_head_highgain.glb studio3d_knob_highgain.glb
 gain GAIN 1.9200 -0.4500 -2.9800 0.9667
 low LOW 2.8100 -0.4500 -2.9800 0.9667
 hg_mid MID 3.7000 -0.4500 -2.9800 0.9667

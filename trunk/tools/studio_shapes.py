@@ -152,14 +152,19 @@ def corner_protector(x, y, dx, dy, z, chrome, dark):
     screw(x + 8 * dx, y + 8 * dy, z + 5, chrome, dark)
 
 
+#how far back a head reaches
+HEAD_BACK = -240
+
+
 def cabinet_shell(x1, y1, x2, y2, depth, window, tolex, piping, chrome, dark, textured):
     left, top, right, bottom = window
     shell = rounded_box if textured else box
     wide, narrow = (24, 10) if textured else (14, 6)
-    shell(x1, y1, x2, top, -80, depth, tolex, bevel=wide)
-    shell(x1, bottom, x2, y2, -80, depth, tolex, bevel=wide)
-    shell(x1, top - 14, left, bottom + 14, -80, depth - 0.5, tolex, bevel=narrow)
-    shell(right, top - 14, x2, bottom + 14, -80, depth - 0.5, tolex, bevel=narrow)
+    shell(x1, y1, x2, top, HEAD_BACK, depth, tolex, bevel=wide)
+    shell(x1, bottom, x2, y2, HEAD_BACK, depth, tolex, bevel=wide)
+    shell(x1, top - 14, left, bottom + 14, HEAD_BACK, depth - 0.5, tolex, bevel=narrow)
+    shell(right, top - 14, x2, bottom + 14, HEAD_BACK, depth - 0.5, tolex, bevel=narrow)
+    box(x1 + 20, y1 + 20, x2 - 20, y2 - 20, HEAD_BACK + 6, HEAD_BACK + 14, dark)
     corners = [(left, top), (right, top), (right, bottom), (left, bottom)]
     for (ax, ay), (bx, by) in zip(corners, corners[1:] + corners[:1]):
         tube([(ax, ay, depth - 2), (bx, by, depth - 2)], 3.5, piping)
@@ -247,6 +252,11 @@ NAM_COLORS = {
     "green": (0.008, 0.12, 0.045),
     "orange": (0.65, 0.16, 0.004),
 }
+#what this fork added carries its name, what came with guitarix keeps Guitarix
+FORK_NAME = "Guitarix-P"
+STYLES["highgain"] = dict(STYLES["metal"], name="HIGH GAIN")
+for key in ("highgain", "rhythm", "recto", "triple"):
+    STYLES[key]["maker"] = FORK_NAME
 NAM_STYLES = {
     f"nam_{key}": dict(name="NAM CAPTURE", covering=color, piping=(0.6, 0.6, 0.62), plate=(0.025, 0.025, 0.028),
                        cloth=(0.07, 0.07, 0.075), thread=(0.015, 0.015, 0.016), jewel=(0.12, 0.12, 0.13))
@@ -271,7 +281,7 @@ def materials(style):
     )
 
 
-def diamond_front(name, chrome, dark):
+def diamond_front(name, maker, chrome, dark):
     """Tread plate with a slotted panel and the name badge across it."""
     sheet = material("sheet", (0.55, 0.56, 0.58), 0.22, 1.0)
     box(75, 62, 925, 220, -8, 0, sheet, bevel=0)
@@ -289,7 +299,7 @@ def diamond_front(name, chrome, dark):
             box(first + 12 * slot, 117, first + 12 * slot + 5, 165, 8, 9.6, dark, bevel=0)
     rounded_box(386, 112, 614, 170, 6, 14, chrome, bevel=7)
     box(394, 119, 606, 163, 10, 15, dark, bevel=2)
-    text("Guitarix", 500, 134, 17, 36, chrome)
+    text(maker, 500, 134, 17, 36, chrome)
     text(name, 500, 154, 17, 16, chrome)
 
 
@@ -313,6 +323,7 @@ def build_chrome_knob(center):
 def build_head(style):
     m = materials(style)
     chrome, dark, rubber = m["chrome"], m["dark"], m["rubber"]
+    maker = style.get("maker", "Guitarix")
     textured = style.get("textured", False)
     diamond = style.get("diamond", False)
     if diamond or "grain" in style:
@@ -326,14 +337,14 @@ def build_head(style):
     cabinet_shell(40, 30, 960, 360, 40, (75, 62, 925, 220), m["covering"], m["piping"], chrome, dark, textured)
     box(70, 58, 930, 224, -60, -12, dark)
     if diamond:
-        diamond_front(style["name"], chrome, dark)
+        diamond_front(style["name"], maker, chrome, dark)
     else:
         if style["cloth"] is None:
             glow(500, 141, 760, 190, -10, (1.0, 0.025, 0.008))
             hex_mesh(75, 62, 925, 220, -2, 9, material("steel", (0.03, 0.03, 0.033), 0.35, 1.0))
         else:
             weave(75, 62, 925, 220, -2, 6, m["cloth"], m["thread"])
-        text("Guitarix", 500, 128, 14, 88, chrome)
+        text(maker, 500, 128, 14, 88, chrome)
         box(405, 174, 595, 204, 2, 10, dark, bevel=3)
         text(style["name"], 500, 189, 11, 17, chrome)
 

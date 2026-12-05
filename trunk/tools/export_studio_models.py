@@ -52,7 +52,7 @@ AMPS = {
     "rock": ("rock", FULL, FULL_ROW),
     "metal": ("metal", FULL, FULL_ROW),
     "nam": ("nam_black", CAPTURE, FULL_ROW),
-    "highgain": ("metal", HIGH_GAIN, FULL_ROW),
+    "highgain": ("highgain", HIGH_GAIN, FULL_ROW),
     "rhythm": ("rhythm", HIGH_GAIN, FULL_ROW),
     "recto": ("recto", RECTIFIER, (236, 89)),
     "triple": ("triple", TRIPLE, FULL_ROW),
@@ -164,7 +164,7 @@ def export_head(path, look, amps):
 def export_knob(path, look):
     empty_scene()
     key = "nam" if look.startswith("nam") else look
-    if key == "metal":
+    if key in ("metal", "highgain"):
         art.build_chicken_head_knob(0)
     elif key == "recto":
         art.build_chrome_knob(0)
@@ -185,6 +185,7 @@ def write_layout(path, amp):
 
 
 CAB_TOP, CAB_FRONT, CAB_FRAME, CAB_FOOT = 366, 30, 40, 18
+CAB_BACK = -310
 SLANT_DEGREES = 14
 WHITE = (0.65, 0.65, 0.62)
 #shape: width, height, corner protectors. gx_cab_materials.c covers them
@@ -200,34 +201,62 @@ def cabinet_part(m, left, right, top, bottom, rails, cloth_top, cloth_bottom):
     """The sides, rails, cloth and piping of a cabinet front between top and bottom."""
     inner_left, inner_right = left + CAB_FRAME, right - CAB_FRAME
     for x1, x2 in ((left, inner_left), (inner_right, right)):
-        art.rounded_box(x1, top, x2, bottom, -80, CAB_FRONT, m["covering"], bevel=16)
+        art.rounded_box(x1, top, x2, bottom, CAB_BACK, CAB_FRONT, m["covering"], bevel=16)
     for y1, y2 in rails:
-        art.rounded_box(left + 6, y1, right - 6, y2, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
-    art.box(inner_left, cloth_top, inner_right, cloth_bottom, -80, -8, m["dark"])
+        art.rounded_box(left + 6, y1, right - 6, y2, CAB_BACK, CAB_FRONT - 0.5, m["covering"], bevel=10)
+    art.box(inner_left, cloth_top, inner_right, cloth_bottom, CAB_BACK + 6, -8, m["dark"])
     art.box(inner_left, cloth_top, inner_right, cloth_bottom, -8, 0, m["cloth"], bevel=0)
     for x in (inner_left, inner_right):
         art.tube([(x, cloth_top, CAB_FRONT - 2), (x, cloth_bottom, CAB_FRONT - 2)], 3.5, m["piping"])
 
 
 def tilt_back(objects, hinge_y):
+    """Leans the front above the hinge back and leaves the back upright, so the sides narrow to the top."""
     hinge = mathutils.Vector(art.at(0, hinge_y, CAB_FRONT))
-    turn = (mathutils.Matrix.Translation(hinge) @ mathutils.Matrix.Rotation(-math.radians(SLANT_DEGREES), 4, "X")
-            @ mathutils.Matrix.Translation(-hinge))
+    lean = math.tan(math.radians(SLANT_DEGREES))
+    #what is nearer to the front than this leans. Here Y is up and Z is to the front
+    behind = CAB_BACK * art.UNIT / 2
     bpy.context.view_layer.update()
     for obj in objects:
-        obj.matrix_world = turn @ obj.matrix_world
+        if obj.type == "MESH":
+            inverse = obj.matrix_world.inverted()
+            for vertex in obj.data.vertices:
+                place = obj.matrix_world @ vertex.co
+                if place.z > behind:
+                    place.z -= (place.y - hinge.y) * lean
+                    vertex.co = inverse @ place
+        elif obj.type == "CURVE" and obj.name.startswith("tube"):
+            for point in obj.data.splines[0].bezier_points:
+                for name in ("co", "handle_left", "handle_right"):
+                    place = obj.matrix_world @ getattr(point, name)
+                    place.z -= (place.y - hinge.y) * lean
+                    setattr(point, name, obj.matrix_world.inverted() @ place)
+        else:
+            turn = (mathutils.Matrix.Translation(hinge) @ mathutils.Matrix.Rotation(-math.radians(SLANT_DEGREES), 4, "X")
+                    @ mathutils.Matrix.Translation(-hinge))
+            obj.matrix_world = turn @ obj.matrix_world
+
+
+def side_handle(m, x, side, y):
+    """Recessed into the side at x, which faces the way side points."""
+    def across(a, b):
+        return sorted((x + side * a, x + side * b))
+    left, right = across(-2, 3)
+    art.box(left, y - 120, right, y + 120, -225, -75, m["dark"], bevel=14)
+    left, right = across(2, 10)
+    art.box(left, y - 80, right, y + 80, -165, -135, m["chrome"], bevel=5)
 
 
 def badge(shape, m, y):
     if shape == "vertical":
         art.box(390, y - 26, 610, y + 26, 2, 12, art.material("badge", WHITE, 0.35), bevel=4)
-        art.text("Guitarix", 500, y, 14, 44, m["dark"])
+        art.text(art.FORK_NAME, 500, y, 14, 38, m["dark"])
     elif shape == "wide":
         art.box(372, y - 36, 628, y + 36, 2, 9, m["chrome"], bevel=10)
         art.box(380, y - 28, 620, y + 28, 2, 12, m["dark"], bevel=8)
-        art.text("Guitarix", 500, y, 14, 52, m["chrome"])
+        art.text(art.FORK_NAME, 500, y, 14, 44, m["chrome"])
     else:
-        art.text("Guitarix", 500, y, 12, 70 if shape == "slant" else 50, art.material("script", WHITE, 0.3))
+        art.text(art.FORK_NAME, 500, y, 12, 70 if shape == "slant" else 50, art.material("script", WHITE, 0.3))
 
 
 def build_cabinet(shape):
@@ -259,14 +288,17 @@ def build_cabinet(shape):
         cabinet_part(m, left, right, top, hinge, [(top, cloth_top)], cloth_top, hinge)
         badge(shape, m, top + height * 0.3)
     else:
-        art.rounded_box(left + 6, top, right - 6, cloth_top, -80, CAB_FRONT - 0.5, m["covering"], bevel=10)
+        art.rounded_box(left + 6, top, right - 6, cloth_top, CAB_BACK, CAB_FRONT - 0.5, m["covering"], bevel=10)
         badge(shape, m, top + height * (0.5 if shape != "small" else 0.3))
     piping_line(cloth_top)
     protect(top, 1)
     if shape == "slant":
         tilt_back(set(bpy.context.scene.objects) - before, hinge)
 
+    for x, side in ((left, -1), (right, 1)):
+        side_handle(m, x, side, top + height * 0.58)
     for x in (left + 70, right - 70):
+        art.box(x - 30, bottom - 4, x + 30, bottom + CAB_FOOT, CAB_BACK + 30, CAB_BACK + 90, m["dark"], bevel=6)
         art.box(x - 30, bottom - 4, x + 30, bottom + CAB_FOOT, -50, 14, m["dark"], bevel=6)
 
 
@@ -375,6 +407,22 @@ def export_cables(output):
                      ((0, side),))
 
 
+#the rug the rig view stands on, in world units, its top at height 0
+RUG_LEFT, RUG_RIGHT, RUG_FRONT, RUG_BACK = -2.5, 19.0, -4.0, 4.0
+
+
+def export_rug(path):
+    empty_scene()
+    pile = art.add_noise(art.material("rug", (0.035, 0.028, 0.025), 1.0), 9, 0.6)
+    border = art.material("rug_border", (0.012, 0.009, 0.009), 1.0)
+    left, right, front, back = (value / art.UNIT for value in (RUG_LEFT, RUG_RIGHT, RUG_FRONT, RUG_BACK))
+    #canvas y grows toward the camera, canvas z too
+    art.box(left, 0, right, 8, -back, -front, border, bevel=2)
+    art.box(left + 45, -1, right - 45, 7, -back + 45, -front - 45, pile, bevel=1)
+    flatten_colors()
+    export(path)
+
+
 def write_panorama(path):
     """A dim studio with one soft lamp in front, up and to the left, as a Radiance file."""
     u = (np.arange(PANORAMA_W) + 0.5) / PANORAMA_W
@@ -410,6 +458,7 @@ def main():
         export_pedal(output, index, key)
     export_board(os.path.join(output, "studio3d_board.glb"))
     export_cables(output)
+    export_rug(os.path.join(output, "studio3d_rug.glb"))
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
     textures.write_all(output)
 

@@ -40,8 +40,10 @@ enum { KNOBS_MAX = 8, SHADOW_SIZE = 4096, DEPTH_SIZE = 2048 };
 #define KNOB_SWEEP_DEGREES 270.0f
 #define FIELD_OF_VIEW_DEGREES 22.0f
 //how far down the camera looks, which shows the tops and the slant
-//how far the camera of the rig view can be dragged from straight ahead
-#define RIG_YAW_LIMIT 15.0f
+//the camera of the rig view starts a little to the side, to show its depth,
+//and can be dragged this far from straight ahead
+#define RIG_YAW_DEGREES 17.0f
+#define RIG_YAW_LIMIT 30.0f
 #define RIG_PITCH_LIMIT 8.0f
 #define FRAMING_MARGIN 1.02f
 #define EXPOSURE 1.1f
@@ -58,11 +60,11 @@ static const struct Framing {
   float pitch;
 } framings[GX_VIEWS] = {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f, 8},
-    [GX_VIEW_RIG] = {20.0f, 12.9f, {9.1f, -0.4f, -6.45f}, 1.22f, 0.04f, 13},
+    [GX_VIEW_RIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f, 8},
     [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0, 8},
 };
 
-static _Atomic float rig_yaw, rig_pitch;
+static _Atomic float rig_yaw = RIG_YAW_DEGREES, rig_pitch;
 
 //the middle of the rig, which the shadows cover
 static vec3 rig_centre = {8.2f, -0.8f, -6.45f};
@@ -125,10 +127,11 @@ static const float pedal_title[3] = {0.52f, 0, -3.38f};
 static const float pedal_middle[3] = {0.52f, 0.26f, -1.365f};
 //the board stands on the floor beside the cabinet, tilted toward the camera
 #define BOARD_X 14.1f
-#define BOARD_Y -1.5f
-#define BOARD_RISE 2.0f
+#define BOARD_Y -1.6f
+//of its middle, with its lower edge on the floor
+#define BOARD_RISE 1.0f
 #define BOARD_SCALE 0.6f
-#define BOARD_SLOPE_DEGREES 35.0f
+#define BOARD_SLOPE_DEGREES 25.0f
 enum { BOARD_SLOTS = 4 };
 #define BOARD_SLOT 3.0f
 //half of a pedal, where the leads of the two end ones start
@@ -138,7 +141,14 @@ enum { CABLES = PEDALS + 1 };
 static PModel cables[CABLES];
 _Static_assert((int)PEDALS <= (int)BOARD_SLOTS, "the board has no room");
 static PModel board;
-//the height of the floor under each cabinet shape
+static PModel rug;
+//how far each cabinet shape is raised to meet the head, which ends at -3.6
+static const float cab_lifts[GX_CAB_SHAPES] = {
+    [GX_CAB_SLANT] = 0.06f, [GX_CAB_VERTICAL] = 0.06f,
+    [GX_CAB_WIDE] = 0.06f, [GX_CAB_SMALL] = 0.06f};
+//a slanted top leans back from the head, so that cabinet stands forward
+static const float cab_forward[GX_CAB_SHAPES] = {[GX_CAB_SLANT] = -1.12f};
+//the height of the bottom of each cabinet shape, as exported
 static const float floors[GX_CAB_SHAPES] = {
     [GX_CAB_SLANT] = -12.84f, [GX_CAB_VERTICAL] = -12.24f,
     [GX_CAB_WIDE] = -9.64f, [GX_CAB_SMALL] = -10.84f};
@@ -376,12 +386,28 @@ void gx_amp_scene_orbit(float yaw, float pitch) {
   look(atomic_load(&rig_yaw) + yaw, atomic_load(&rig_pitch) + pitch);
 }
 
-void gx_amp_scene_face_front(void) { look(0, 0); }
+void gx_amp_scene_face_front(void) { look(RIG_YAW_DEGREES, 0); }
+
+static enum GxCabShape standing_shape(void) {
+  int cab = atomic_load(&shown_cab);
+  return cab < 0 ? GX_CAB_SLANT : shape_of(cab);
+}
+
+static float floor_height(void) {
+  return floors[standing_shape()] + cab_lifts[standing_shape()];
+}
+
+static void cab_matrix(mat4 out) {
+  glm_translate_make(out, (vec3){0, cab_forward[standing_shape()],
+                                 cab_lifts[standing_shape()]});
+}
+
+static void rug_matrix(mat4 out) {
+  glm_translate_make(out, (vec3){0, 0, floor_height()});
+}
 
 static void board_matrix(mat4 out) {
-  int cab = atomic_load(&shown_cab);
-  float floor = floors[cab < 0 ? GX_CAB_SLANT : shape_of(cab)];
-  glm_translate_make(out, (vec3){BOARD_X, BOARD_Y, floor + BOARD_RISE});
+  glm_translate_make(out, (vec3){BOARD_X, BOARD_Y, floor_height() + BOARD_RISE});
   glm_rotate(out, glm_rad(BOARD_SLOPE_DEGREES - 90), (vec3){1, 0, 0});
   glm_scale_uni(out, BOARD_SCALE);
 }
@@ -682,11 +708,13 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   camera_matrices(target->extent.width, target->extent.height, view,
                   projection);
 
-  glm_mat4_identity(matrix);
+  cab_matrix(matrix);
   PModel *cab = current_cab();
   if (cab)
     draw_model(cab, matrix, view, projection, &lights, *command, image_index);
   if (gx_view() == GX_VIEW_RIG) {
+    rug_matrix(matrix);
+    draw_model(&rug, matrix, view, projection, &lights, *command, image_index);
     board_matrix(matrix);
     draw_model(&board, matrix, view, projection, &lights, *command,
                image_index);
@@ -713,10 +741,12 @@ static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   mat4 matrix;
 
   pe_shadow_map_begin(map, command);
-  glm_mat4_identity(matrix);
+  cab_matrix(matrix);
   if (cab)
     pe_shadow_map_draw(map, command, cab, matrix);
   if (gx_view() == GX_VIEW_RIG) {
+    rug_matrix(matrix);
+    pe_shadow_map_draw(map, command, &rug, matrix);
     board_matrix(matrix);
     pe_shadow_map_draw(map, command, &board, matrix);
     for (int i = 0; i < CABLES; i++) {
@@ -791,7 +821,8 @@ bool gx_amp_scene_load(const char *art_directory) {
   for (int i = 0; i < PEDALS; i++)
     if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
       return false;
-  if (!load_model(&board, art_directory, "studio3d_board.glb"))
+  if (!load_model(&board, art_directory, "studio3d_board.glb") ||
+      !load_model(&rug, art_directory, "studio3d_rug.glb"))
     return false;
   for (int i = 0; i < CABLES; i++)
     if (!place_model(&cables[i], art_directory,
