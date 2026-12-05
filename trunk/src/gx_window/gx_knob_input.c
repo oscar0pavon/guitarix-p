@@ -6,6 +6,7 @@
 #include <pengine/input.h>
 
 #include "gx_amp_scene.h"
+#include "gx_camera.h"
 #include "gx_amp_selector.h"
 #include "gx_faceplate.h"
 #include "gx_file_list.h"
@@ -79,7 +80,7 @@ static void press(const GxWindowHost *host) {
     static double last_empty;
     double pressed_at = seconds_now();
     if (pressed_at - last_empty < DOUBLE_CLICK_SECONDS)
-      gx_amp_scene_face_front();
+      gx_camera_face_front();
     last_empty = pressed_at;
     orbiting = gx_view() == GX_VIEW_RIG;
     last_x = mouse.x;
@@ -133,7 +134,7 @@ void gx_knob_input(const GxWindowHost *host) {
     orbiting = false;
   } else if (was_pressed && orbiting &&
              (mouse.x != last_x || mouse.y != orbit_y)) {
-    gx_amp_scene_orbit((last_x - mouse.x) * ORBIT_DEGREES_PER_PIXEL,
+    gx_camera_orbit((last_x - mouse.x) * ORBIT_DEGREES_PER_PIXEL,
                        (mouse.y - orbit_y) * ORBIT_DEGREES_PER_PIXEL);
     last_x = mouse.x;
     orbit_y = mouse.y;

@@ -29,10 +29,6 @@ void gx_amp_scene_point(const float *world, float *out);
 /* Takes clicks on the footswitches. */
 bool gx_amp_scene_pedal_click(const GxWindowHost *host, float x, float y);
 
-/* Moves the camera of the rig view around it by some degrees, or back. */
-void gx_amp_scene_orbit(float yaw, float pitch);
-void gx_amp_scene_face_front(void);
-
 /* Moves a knob ahead of the host's answer. */
 void gx_amp_scene_turn_knob(int knob, float position);
 

@@ -24,6 +24,7 @@ In this order:
 - [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
 - [x] Head only view and full rig view
 - [x] Pedal board with cables in the rig view, and a camera the mouse moves a few degrees
+- [x] The camera glides between views, and the pedals view is a close-up of the board
 - [ ] A way to add pedals to the board, with more slots or a second row
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector

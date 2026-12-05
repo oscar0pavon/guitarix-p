@@ -232,6 +232,7 @@ def build(bld):
     uselib += ['librtneural']
     bld.stlib(
         source = ['../gx_window/gx_window.c', '../gx_window/gx_amp_scene.c',
+                  '../gx_window/gx_camera.c',
                   '../gx_window/gx_knob_input.c', '../gx_window/gx_amp_selector.c',
                   '../gx_window/gx_rig_bar.c', '../gx_window/gx_top_bar.c', '../gx_window/gx_options.c',
                   '../gx_window/gx_faceplate.c', '../gx_window/gx_file_list.c',
