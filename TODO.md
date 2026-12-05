@@ -132,6 +132,7 @@ Also:
 - [ ] Match the level when the tubes are changed by hand
 
 ## Verify
+- [ ] Listen for a glitch when a pedal or amp is first switched on (memory is now locked as it is first used)
 - [ ] Sound with the amp head knobs
 - [ ] Switching between several presets
 - [ ] Mute button silences the output

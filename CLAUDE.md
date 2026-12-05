@@ -43,6 +43,7 @@ The main window, drawn with pengine, pway and pfonts, in the same program. `main
 - Heads and cabinets this fork added are lettered Guitarix-P (`FORK_NAME`, `maker` in `studio_shapes.py`); only the amps on what came with guitarix (the four tube model amps and NAM Capture) say Guitarix.
 - Cabinet shapes are `CABINETS` in the export script; the `cabs` table in `gx_amp_selector.c` gives each cabinet model its shape.
 - Ambient occlusion is pengine's (`pe_shadow_map_occlude`): a second map holds the depth the camera sees. `OCCLUSION_RADIUS` in `gx_amp_scene.c` sets its reach, 0 turns it off.
+- Memory is locked with `MCL_ONFAULT` (`set_memory_allocation`), only the pages in use. Without it everything mapped stayed resident, 1.3 GB.
 - The models fill much of `ENGINE_MEMORY` (384 MB); when it runs out the window stays black and pengine prints `Array growth failed` and hangs. The message is lost in a redirected log unless run with `stdbuf -oL`.
 - It runs on its own thread. `PengineWindow` (`src/gx_head/gui/gx_pengine_window.cpp`) is the only code that touches the engine, on the Glib main loop: the window asks through `GxWindowHost` and a `Glib::Dispatcher`. It closes the window on `GxExit::signal_exit`, because guitarix quits with `_exit()`.
 - A working knob needs a `GxKnobName`, its name in `knob_names` (as in the layout file) and a parameter in `bindings`. Gain is also followed by `apply_gain`. A switched off knob is lit by `dim_lights` and its name faded.

@@ -40,7 +40,8 @@
 #include <malloc.h>
 
 void set_memory_allocation() {
-    if (mlockall(MCL_CURRENT | MCL_FUTURE))
+    // only the pages in use; all of what is mapped took most of a gigabyte
+    if (mlockall(MCL_CURRENT | MCL_FUTURE | MCL_ONFAULT))
         gx_print_error("system init", "mlockall failed:");
 #if defined(M_TRIM_THRESHOLD) && defined(M_MMAP_MAX)
     mallopt(M_TRIM_THRESHOLD, -1);
