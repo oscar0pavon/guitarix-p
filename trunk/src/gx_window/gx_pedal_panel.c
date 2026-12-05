@@ -15,15 +15,17 @@
 #define BUTTON_HEIGHT 32.0f
 #define PANEL_LEFT 14.0f
 #define PANEL_TOP 140.0f
-#define CHIP_WIDTH 100.0f
+#define CHIP_WIDTH 92.0f
 #define CHIP_HEIGHT 118.0f
 #define GAP 8.0f
 #define GROUP_GAP 14.0f
 #define HEADING 24.0f
 #define THUMB_HEIGHT 88.0f
 
-//the drives stand before the amp and the effects after it, two of each
-enum { GROUP_SIZE = 2 };
+//the drives stand before the amp and the effects after it, four of each
+enum { GROUP_SIZE = 4 };
+//compressor, boost, overdrive, distortion; chorus, tremolo, delay, reverb
+static const int shelf[GX_PEDALS] = {4, 5, 0, 1, 6, 7, 2, 3};
 static const char *const groups[] = {"DRIVE - before the amp",
                                      "EFFECTS - after the amp"};
 _Static_assert(GX_PEDALS == 2 * GROUP_SIZE, "the shelf has two groups");
@@ -47,8 +49,11 @@ static float group_left(int group) {
 }
 
 static float chip_left(int pedal) {
-  return group_left(pedal / GROUP_SIZE) +
-         pedal % GROUP_SIZE * (CHIP_WIDTH + GAP);
+  int place = 0;
+  while (shelf[place] != pedal)
+    place++;
+  return group_left(place / GROUP_SIZE) +
+         place % GROUP_SIZE * (CHIP_WIDTH + GAP);
 }
 
 static float panel_width(void) {

@@ -272,8 +272,9 @@ GxMachine::GxMachine(gx_system::CmdlineOptions& options_):
     pmap.reg_non_midi_par("ui.rig_output", (float*)0, true, 0.0, -20.0, 20.0, 0.1);
     // how the amp window's cabinet looks, 0 for its own
     // the pedals of the board from the left, 0 for none
-    for (int slot = 1; slot <= 4; ++slot) {
-        pmap.reg_non_midi_par("ui.rig_pedal_" + std::to_string(slot), (int*)0, true, slot, 0, 4);
+    for (int slot = 1; slot <= 8; ++slot) {
+        pmap.reg_non_midi_par("ui.rig_pedal_" + std::to_string(slot), (int*)0, true,
+                              slot <= 4 ? slot : 0, 0, 8);
     }
     pmap.reg_non_midi_par("ui.rig_cab_color", (int*)0, true, 0, 0, 6);
     pmap.reg_non_midi_par("ui.rig_cab_covering", (int*)0, true, 0, 0, 4);

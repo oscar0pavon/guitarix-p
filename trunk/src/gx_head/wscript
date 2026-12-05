@@ -193,6 +193,15 @@ def build(bld):
         './builder/studio3d_pedal_reverb.glb',
         './builder/studio3d_pedal_reverb.layout',
         './builder/studio3d_shelf.glb',
+        './builder/studio3d_pedal_comp.glb',
+        './builder/studio3d_pedal_comp.layout',
+        './builder/studio3d_pedal_boost.glb',
+        './builder/studio3d_pedal_boost.layout',
+        './builder/studio3d_pedal_chorus.glb',
+        './builder/studio3d_pedal_chorus.layout',
+        './builder/studio3d_pedal_trem.glb',
+        './builder/studio3d_pedal_trem.layout',
+        './builder/studio3d_cable_return.glb',
         './builder/studio3d_label.ttf',
         ]
 

@@ -1,0 +1,4 @@
+studio3d_pedal_comp.glb studio3d_knob_pedal.glb
+comp_threshold THRESH 13.8250 -0.2600 -5.0850 1.0400
+comp_ratio RATIO 14.8650 -0.2600 -5.0850 1.0400
+comp_attack ATTACK 14.3450 -0.2600 -6.3200 1.0400

@@ -39,7 +39,7 @@ enum GxKnobName {
   GX_KNOB_TRI_MASTER,
   GX_KNOB_TRI_PRESENCE,
   GX_KNOB_TRI_RESONANCE,
-  //of the pedals, three each
+  //of the pedals
   GX_KNOB_OD_DRIVE,
   GX_KNOB_OD_LEVEL,
   GX_KNOB_OD_TONE,
@@ -52,6 +52,16 @@ enum GxKnobName {
   GX_KNOB_REVERB_ROOM,
   GX_KNOB_REVERB_MIX,
   GX_KNOB_REVERB_DAMP,
+  GX_KNOB_COMP_THRESHOLD,
+  GX_KNOB_COMP_RATIO,
+  GX_KNOB_COMP_ATTACK,
+  GX_KNOB_BOOST,
+  GX_KNOB_CHORUS_LEVEL,
+  GX_KNOB_CHORUS_RATE,
+  GX_KNOB_CHORUS_MIX,
+  GX_KNOB_TREMOLO_RATE,
+  GX_KNOB_TREMOLO_DEPTH,
+  GX_KNOB_TREMOLO_MIX,
   //of the top bar
   GX_KNOB_INPUT,
   GX_KNOB_GATE,
@@ -65,7 +75,7 @@ enum GxMeter { GX_METER_INPUT, GX_METER_OUTPUT, GX_METERS };
 enum GxLevel { GX_LEVEL_NORMAL, GX_LEVEL_HIGH, GX_LEVEL_CLIPPED };
 
 //the kinds of pedal, each on the board once at most
-enum { GX_PEDALS = 4 };
+enum { GX_PEDALS = 8 };
 
 //the floating panels
 enum GxPanel { GX_PANEL_AMP, GX_PANEL_CAB, GX_PANELS };

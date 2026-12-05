@@ -315,6 +315,10 @@ PEDALS = {
     "dist": (("dist_drive", "DIST"), ("dist_level", "LEVEL"), ("dist_high", "HIGH")),
     "delay": (("delay_tempo", "TEMPO"), ("delay_level", "LEVEL"), ("delay_repeats", "REPEAT")),
     "reverb": (("reverb_room", "ROOM"), ("reverb_mix", "MIX"), ("reverb_damp", "DAMP")),
+    "comp": (("comp_threshold", "THRESH"), ("comp_ratio", "RATIO"), ("comp_attack", "ATTACK")),
+    "boost": (("boost", "BOOST"),),
+    "chorus": (("chorus_level", "LEVEL"), ("chorus_rate", "RATE"), ("chorus_mix", "MIX")),
+    "trem": (("tremolo_rate", "RATE"), ("tremolo_depth", "DEPTH"), ("tremolo_mix", "MIX")),
 }
 #the places of the knobs on a pedal, in its own canvas, and the face they sit on
 PEDAL_KNOBS, PEDAL_FACE, PEDAL_KNOB_RADIUS = ((55, 85), (135, 85), (95, 180)), 20, 24
@@ -350,18 +354,19 @@ def export_pedal(output, index, key):
 
 
 #the pedal board of the rig view, in the canvas of a pedal and about its centre.
-#BOARD_SLOT is the distance between pedals, as in gx_amp_scene.c
-BOARD_SLOTS, BOARD_SLOT, BOARD_MARGIN, BOARD_BACK = 4, 230, 60, 30
+#BOARD_SLOT is the distance between pedals and BOARD_ROW between its two rows,
+#as in gx_amp_scene.c
+BOARD_COLUMNS, BOARD_SLOT, BOARD_ROW, BOARD_MARGIN, BOARD_BACK = 4, 230, 520, 60, 30
 
 
 def export_board(path):
     empty_scene()
     black = art.material("board", (0.012, 0.012, 0.013), 0.55)
     rail = art.material("rail", (0.05, 0.05, 0.055), 0.35, 0.8)
-    half = BOARD_SLOTS * BOARD_SLOT * PEDAL_SCALE / 2 + 20
-    reach = 178 * PEDAL_SCALE + BOARD_MARGIN
+    half = BOARD_COLUMNS * BOARD_SLOT * PEDAL_SCALE / 2 + 20
+    reach = BOARD_ROW / 2 + 178 * PEDAL_SCALE + BOARD_MARGIN
     art.box(-half, -reach, half, reach, -BOARD_BACK - 20, -BOARD_BACK, black, bevel=8)
-    for y in (-reach + 25, -90, 90, reach - 25):
+    for y in (-reach + 25, -350, -170, 0, 170, 350, reach - 25):
         art.box(-half, y - 25, half, y + 25, -BOARD_BACK - 20, -BOARD_BACK + 1, rail, bevel=4)
     flatten_colors()
     export(path)
@@ -411,6 +416,16 @@ def export_cables(output):
                  [(-26, y, z + 4), (-16, y - 20, z + 16), (-34, y - 110, z + 26), (0, y - 165, z + 28),
                   (34, y - 110, z + 26), (16, y - 20, z + 16), (26, y, z + 4)],
                  ((-GAP_HALF, 1), (GAP_HALF, -1)))
+    #from the end of the upper row back to the start of the lower one, between
+    #them, about the middle of the board
+    end = (BOARD_COLUMNS - 1) / 2 * BOARD_SLOT * PEDAL_SCALE + GAP_HALF + 66
+    upper, lower = y - BOARD_ROW / 2, y + BOARD_ROW / 2
+    export_cable(os.path.join(output, "studio3d_cable_return.glb"),
+                 [(end, upper, z), (end + 24, upper, z), (end + 40, upper + 60, z - 10),
+                  (end + 30, -40, z - 20), (end - 60, 0, z - 20), (-end + 60, 0, z - 20),
+                  (-end - 30, 40, z - 20), (-end - 40, lower - 60, z - 10), (-end - 24, lower, z),
+                  (-end, lower, z)],
+                 ((end, 1), (-end, -1)))
     #to the amp on the left, and off the right end, lying on the floor
     for name, side, reach in (("left", -1, 520), ("right", 1, 900)):
         export_cable(os.path.join(output, f"studio3d_cable_{name}.glb"),
@@ -421,7 +436,7 @@ def export_cables(output):
 
 
 #the rug the rig view stands on, in world units, its top at height 0
-RUG_LEFT, RUG_RIGHT, RUG_FRONT, RUG_BACK = -2.5, 19.0, -4.0, 4.0
+RUG_LEFT, RUG_RIGHT, RUG_FRONT, RUG_BACK = -2.5, 19.0, -5.0, 4.0
 
 
 def export_rug(path):

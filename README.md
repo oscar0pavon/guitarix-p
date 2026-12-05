@@ -42,7 +42,7 @@ a Wayland session.
 - High Gain is a new engine module (`highgain`) following the lead channel of a published high gain head schematic. It is
   an early version, has only been judged by measurement, and is not affiliated with or endorsed by any amp maker.
 - Head, full rig and pedal views. Twelve built-in cabinets, with a choice of color, covering and cloth.
-- Overdrive, Distortion, Delay and Reverb pedals. Build your own board by dragging them in the pedals view; it stands
+- Compressor, Boost, Overdrive, Distortion, Chorus, Tremolo, Delay and Reverb pedals. Build your own board by dragging them in the pedals view; it stands
   beside the rig. Drag the background of the rig view to look
   around it, double-click to return.
 - **Rigs** save a whole sound under a name and replace presets.

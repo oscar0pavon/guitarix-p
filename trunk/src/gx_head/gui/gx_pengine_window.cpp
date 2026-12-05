@@ -67,6 +67,16 @@ const Binding bindings[GX_KNOB_COUNT] = {
     {"freeverb.RoomSize",       "freeverb.on_off",      0.5},
     {"freeverb.wet_dry",        "freeverb.on_off",      25},
     {"freeverb.damp",           "freeverb.on_off",      0.5},
+    {"compressor.threshold",    "compressor.on_off",    -30},
+    {"compressor.ratio",        "compressor.on_off",    3},
+    {"compressor.attack",       "compressor.on_off",    0.01},
+    {"lpbboost.Boost",          "lpbboost.on_off",      0.5},
+    {"chorus_mono.level",       "chorus_mono.on_off",   0.5},
+    {"chorus_mono.freq",        "chorus_mono.on_off",   2},
+    {"chorus_mono.wet_dry",     "chorus_mono.on_off",   50},
+    {"tremolo.freq",            "tremolo.on_off",       5},
+    {"tremolo.depth",           "tremolo.on_off",       0.5},
+    {"tremolo.wet_dry",         "tremolo.on_off",       100},
     {"gain.gain",            "gain.on_off",          0.0},
     {"noise_gate.threshold", "noise_gate.on_off",    0.017},
     {"amp.out_master",       nullptr,                0.0},
@@ -157,7 +167,9 @@ PengineWindow::PengineWindow(gx_engine::GxMachineBase& machine_)
     }
     for (const char *id : {"amp.tonestack.on_off", "con.on_off", "gain.on_off", "noise_gate.on_off",
                            "ts9sim.on_off", "gx_distortion.on_off",
-                           "dide.on_off", "freeverb.on_off"}) {
+                           "dide.on_off", "freeverb.on_off",
+                           "compressor.on_off", "lpbboost.on_off", "chorus_mono.on_off",
+                           "tremolo.on_off"}) {
         machine.signal_parameter_value<bool>(id).connect(
             sigc::hide(sigc::mem_fun(*this, &PengineWindow::enable_knobs)));
     }

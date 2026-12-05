@@ -102,14 +102,18 @@ static PModel tray;
 #define PEDAL_HEIGHT 4.63f
 //which pedals stand on the board, from the left
 static atomic_int placed[GX_PEDALS] = {0, 1, 2, 3};
-static atomic_int placed_count = GX_PEDALS;
+static atomic_int placed_count = 4;
 static const struct {
   const char *key;
   const char *name;
 } pedal_kinds[GX_PEDALS] = {{"pedal_od", "OVERDRIVE"},
                          {"pedal_dist", "DISTORTION"},
                          {"pedal_delay", "DELAY"},
-                         {"pedal_reverb", "REVERB"}};
+                         {"pedal_reverb", "REVERB"},
+                              {"pedal_comp", "COMPRESSOR"},
+                              {"pedal_boost", "BOOST"},
+                              {"pedal_chorus", "CHORUS"},
+                              {"pedal_trem", "TREMOLO"}};
 //from the first knob of a pedal, as PEDAL_KNOBS and build_pedal() place them
 static const float footswitch[3] = {0.52f, -0.34f, -2.6f};
 static const float pedal_lamp[3] = {1.13f, -0.08f, -2.6f};
@@ -122,11 +126,13 @@ static const float pedal_middle[3] = {0.52f, 0.26f, -1.365f};
 #define BOARD_X 14.1f
 #define BOARD_Y -1.6f
 //of its middle, with its lower edge on the floor
-#define BOARD_RISE 1.0f
-#define BOARD_SCALE 0.6f
+#define BOARD_RISE 1.6f
+#define BOARD_SCALE 0.55f
 #define BOARD_SLOPE_DEGREES 25.0f
-enum { BOARD_SLOTS = 4 };
+//two rows, filled from the upper left
+enum { BOARD_COLUMNS = 4, BOARD_SLOTS = 2 * BOARD_COLUMNS };
 #define BOARD_SLOT 3.0f
+#define BOARD_ROW 5.2f
 //half of a pedal, where the leads of the two end ones start
 #define PEDAL_HALF 1.08f
 //a lead at either end and a patch between each two pedals
@@ -176,6 +182,9 @@ static const char *const knob_names[GX_KNOB_COUNT] = {
     "od_drive", "od_level", "od_tone", "dist_drive", "dist_level", "dist_high",
     "delay_tempo", "delay_repeats", "delay_level",
     "reverb_room", "reverb_mix",    "reverb_damp",
+    "comp_threshold", "comp_ratio", "comp_attack", "boost",
+    "chorus_level",   "chorus_rate",   "chorus_mix",
+    "tremolo_rate",   "tremolo_depth", "tremolo_mix",
     //flat ones, not found in a layout
     "",       "",       ""};
 
@@ -288,7 +297,7 @@ static bool place_model(PModel *model, const char *directory,
   static struct {
     char name[64];
     PModel model;
-  } sources[2 * GX_AMP_COUNT + GX_PEDALS + 4]; //and a knob and the cables
+  } sources[2 * GX_AMP_COUNT + GX_PEDALS + 8]; //and a knob and the cables
   static int source_count;
 
   for (int i = 0; i < source_count; i++)
@@ -369,17 +378,33 @@ static void board_matrix(mat4 out) {
   glm_scale_uni(out, BOARD_SCALE);
 }
 
-static float slot_x(float slot) {
-  return (slot - (BOARD_SLOTS - 1) / 2.0f) * BOARD_SLOT;
+static float column_x(float column) {
+  return (column - (BOARD_COLUMNS - 1) / 2.0f) * BOARD_SLOT;
 }
 
-//cable 0 leads in, the last one out, and the others join two pedals
+static float slot_x(int slot) { return column_x(slot % BOARD_COLUMNS); }
+
+//up, as the pedals see it
+static float slot_z(int slot) {
+  return (slot < BOARD_COLUMNS ? BOARD_ROW : -BOARD_ROW) / 2;
+}
+
+//cable 0 leads in, the last one out, and the others join a pedal to the one
+//before it. The one that starts the lower row comes all the way back
 static void cable_matrix(int cable, int count, mat4 out) {
-  float x = cable == 0        ? slot_x(0) - PEDAL_HALF
-            : cable == BOARD_SLOTS ? slot_x(count - 1) + PEDAL_HALF
-                                   : slot_x(cable - 0.5f);
+  vec3 place = {0, 0, 0};
+  if (cable == 0) {
+    place[0] = slot_x(0) - PEDAL_HALF;
+    place[2] = slot_z(0);
+  } else if (cable == BOARD_SLOTS) {
+    place[0] = slot_x(count - 1) + PEDAL_HALF;
+    place[2] = slot_z(count - 1);
+  } else if (cable != BOARD_COLUMNS) {
+    place[0] = column_x(cable % BOARD_COLUMNS - 0.5f);
+    place[2] = slot_z(cable);
+  }
   board_matrix(out);
-  glm_translate(out, (vec3){x, 0, 0});
+  glm_translate(out, place);
 }
 
 static bool has_cable(int cable, int count) {
@@ -438,7 +463,7 @@ static void unit_matrix(const Amp *unit, mat4 out) {
     return;
   }
   board_matrix(out);
-  glm_translate(out, (vec3){slot_x(slot), 0, 0});
+  glm_translate(out, (vec3){slot_x(slot), 0, slot_z(slot)});
   vec3 middle;
   glm_vec3_add((float *)unit->knobs[0].position, (float *)pedal_middle, middle);
   glm_vec3_negate(middle);
@@ -469,17 +494,19 @@ void gx_amp_scene_point(const float *world, float *out) {
 int gx_amp_scene_slot_at(float x, float y) {
   for (int i = 0; i < BOARD_SLOTS; i++) {
     mat4 matrix;
-    vec3 middle, next;
+    vec3 middle, next, below;
     board_matrix(matrix);
-    glm_mat4_mulv3(matrix, (vec3){slot_x(i), 0, 0}, 1, middle);
-    glm_mat4_mulv3(matrix, (vec3){slot_x(i + 1), 0, 0}, 1, next);
-    float centre[2], beside[2];
+    glm_mat4_mulv3(matrix, (vec3){slot_x(i), 0, slot_z(i)}, 1, middle);
+    glm_mat4_mulv3(matrix, (vec3){slot_x(i) + BOARD_SLOT, 0, slot_z(i)}, 1,
+                   next);
+    glm_mat4_mulv3(matrix, (vec3){slot_x(i), 0, slot_z(i) - BOARD_ROW}, 1,
+                   below);
+    float centre[2], beside[2], under[2];
     gx_amp_scene_point(middle, centre);
     gx_amp_scene_point(next, beside);
-    float spacing = beside[0] - centre[0];
-    //a pedal is some one and a half times as tall as its slot is wide
-    if (fabsf(x - centre[0]) <= spacing / 2 &&
-        fabsf(y - centre[1]) <= spacing * 0.8f)
+    gx_amp_scene_point(below, under);
+    if (fabsf(x - centre[0]) <= (beside[0] - centre[0]) / 2 &&
+        fabsf(y - centre[1]) <= (under[1] - centre[1]) / 2)
       return i;
   }
   return -1;
@@ -914,6 +941,7 @@ bool gx_amp_scene_load(const char *art_directory) {
     if (!place_model(&cables[i], art_directory,
                      i == 0        ? "studio3d_cable_left.glb"
                      : i == BOARD_SLOTS ? "studio3d_cable_right.glb"
+                    : i == BOARD_COLUMNS ? "studio3d_cable_return.glb"
                                    : "studio3d_cable_patch.glb"))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)

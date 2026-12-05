@@ -34,7 +34,7 @@ static const struct Framing {
     [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f, 8},
     [GX_VIEW_RIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f, 8},
     //square to the faces of the pedals
-    [GX_VIEW_PEDALS] = {7.8f, 4.0f, {0, 0, 0}, 1.35f, 0, 65},
+    [GX_VIEW_PEDALS] = {7.2f, 6.2f, {0, 0, 0}, 1.4f, -0.165f, 65},
 };
 
 //where the camera looks from, apart from the shape of the window

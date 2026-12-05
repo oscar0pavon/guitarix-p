@@ -26,7 +26,8 @@ In this order:
 - [x] Pedal board with cables in the rig view, and a camera the mouse moves a few degrees
 - [x] The camera glides between views, and the pedals view is a close-up of the board
 - [x] Drag pedals from a floating shelf to build the board
-- [ ] More kinds of pedal, with more slots or a second row
+- [x] Compressor, Boost, Chorus and Tremolo, on a second row
+- [ ] Wah, fuzz, phaser and flanger
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute
@@ -92,7 +93,8 @@ Also:
 - [ ] Check noise and feedback on Modern Metal
 - [x] Delay and reverb after the amp
 - [ ] Judge delay and reverb by ear
-- [ ] Compressor, chorus or phaser
+- [ ] Judge compressor, boost, chorus and tremolo by ear
+- [ ] A level knob for the compressor, which has no make-up gain parameter
 - [ ] Draw the cables as the effects loop the delay and reverb stand for, input on the right of a pedal
 
 ## High Gain amp

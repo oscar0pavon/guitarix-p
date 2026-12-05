@@ -76,6 +76,16 @@ const std::pair<const char*, float> clean_slate[] = {
     {"freeverb.RoomSize", 0.5},
     {"freeverb.damp", 0.5},
     {"freeverb.wet_dry", 25},
+    {"compressor.threshold", -30},
+    {"compressor.ratio", 3},
+    {"compressor.attack", 0.01},
+    {"lpbboost.Boost", 0.5},
+    {"chorus_mono.level", 0.5},
+    {"chorus_mono.freq", 2},
+    {"chorus_mono.wet_dry", 50},
+    {"tremolo.freq", 5},
+    {"tremolo.depth", 0.5},
+    {"tremolo.wet_dry", 100},
     {"cab.Level", 1.0},
     {"cab.bass", 0.0},
     {"cab.treble", 0.0},
@@ -188,7 +198,7 @@ float unit_energy_gain(SndfileHandle file) {
     return energy > 0 ? 1 / std::sqrt(energy) : 1;
 }
 
-// in the window's order. Echoes and reverb follow the amp
+// in the window's order. Modulation, echoes and reverb follow the amp
 struct Pedal {
     const char *unit;
     bool after_amp;
@@ -196,6 +206,7 @@ struct Pedal {
 
 const Pedal pedal_units[] = {
     {"ts9sim", false}, {"gx_distortion", false}, {"dide", true}, {"freeverb", true},
+    {"compressor", false}, {"lpbboost", false}, {"chorus_mono", true}, {"tremolo", true},
 };
 const int pedal_kinds = std::size(pedal_units);
 
@@ -490,8 +501,10 @@ void apply_design(gx_engine::GxMachineBase& machine, int index) {
     machine.set_parameter_value("gx_distortion.drive", design.distortion.drive);
     machine.set_parameter_value("gx_distortion.on_off",
                                 design.distortion.on && on_board(machine, 1));
-    machine.set_parameter_value("dide.on_off", false);
-    machine.set_parameter_value("freeverb.on_off", false);
+    // only the drives are part of an amp
+    for (int i = 2; i < pedal_kinds; ++i) {
+        machine.set_parameter_value(std::string(pedal_units[i].unit) + ".on_off", false);
+    }
     select(machine, "tube.select", design.tubes);
     select(machine, "amp.tonestack.select", design.tonestack);
     select(machine, "cab.select", design.cabinet);
