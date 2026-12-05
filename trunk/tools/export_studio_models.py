@@ -315,6 +315,66 @@ def export_pedal(output, index, key):
                          f"{-y * art.UNIT:.4f} {scale:.4f}\n")
 
 
+#the pedal board of the rig view, in the canvas of a pedal and about its centre.
+#BOARD_SLOT is the distance between pedals, as in gx_amp_scene.c
+BOARD_SLOTS, BOARD_SLOT, BOARD_MARGIN, BOARD_BACK = 4, 230, 60, 30
+
+
+def export_board(path):
+    empty_scene()
+    black = art.material("board", (0.012, 0.012, 0.013), 0.55)
+    rail = art.material("rail", (0.05, 0.05, 0.055), 0.35, 0.8)
+    half = BOARD_SLOTS * BOARD_SLOT * PEDAL_SCALE / 2 + 20
+    reach = 178 * PEDAL_SCALE + BOARD_MARGIN
+    art.box(-half, -reach, half, reach, -BOARD_BACK - 20, -BOARD_BACK, black, bevel=8)
+    for y in (-reach + 25, -90, 90, reach - 25):
+        art.box(-half, y - 25, half, y + 25, -BOARD_BACK - 20, -BOARD_BACK + 1, rail, bevel=4)
+    flatten_colors()
+    export(path)
+
+
+#cables of the board, in the canvas of a pedal at the size it is placed: x from
+#the middle of a gap or from the edge of an end pedal
+JACK_Y, JACK_Z, GAP_HALF = -60, -6, 42
+
+
+def cable_materials():
+    return (art.material("cable", (0.01, 0.01, 0.011), 0.45),
+            art.material("plug", (0.6, 0.6, 0.63), 0.25, 1.0))
+
+
+def plug(x, side, rubber, metal):
+    """From the jack at x, reaching to the side given."""
+    art.box(min(x, x + side * 6), JACK_Y - 9, max(x, x + side * 6), JACK_Y + 9, JACK_Z - 9, JACK_Z + 9, metal, bevel=3)
+    left, right = sorted((x + side * 6, x + side * 18))
+    art.box(left, JACK_Y - 13, right, JACK_Y + 13, JACK_Z - 11, JACK_Z + 13, rubber, bevel=6)
+
+
+def export_cable(path, points, plugs):
+    empty_scene()
+    rubber, metal = cable_materials()
+    for x, side in plugs:
+        plug(x, side, rubber, metal)
+    art.tube(points, 7, rubber)
+    flatten_colors()
+    export(path)
+
+
+def export_cables(output):
+    y, z = JACK_Y, JACK_Z
+    export_cable(os.path.join(output, "studio3d_cable_patch.glb"),
+                 [(-26, y, z + 4), (-16, y - 20, z + 16), (-34, y - 110, z + 26), (0, y - 165, z + 28),
+                  (34, y - 110, z + 26), (16, y - 20, z + 16), (26, y, z + 4)],
+                 ((-GAP_HALF, 1), (GAP_HALF, -1)))
+    #to the amp on the left, and off the right end, lying on the floor
+    for name, side, reach in (("left", -1, 520), ("right", 1, 900)):
+        export_cable(os.path.join(output, f"studio3d_cable_{name}.glb"),
+                     [(side * x, py, pz) for x, py, pz in
+                      ((12, y, z), (45, y, z), (85, y + 40, z - 15), (130, y + 140, z - 35),
+                       (260, y + 190, z - 45), (reach, y + 130, z - 45))],
+                     ((0, side),))
+
+
 def write_panorama(path):
     """A dim studio with one soft lamp in front, up and to the left, as a Radiance file."""
     u = (np.arange(PANORAMA_W) + 0.5) / PANORAMA_W
@@ -348,6 +408,8 @@ def main():
     export_knob(os.path.join(output, "studio3d_knob_pedal.glb"), "pedal")
     for index, key in enumerate(PEDALS):
         export_pedal(output, index, key)
+    export_board(os.path.join(output, "studio3d_board.glb"))
+    export_cables(output)
     write_panorama(os.path.join(output, "studio3d_lights.hdr"))
     textures.write_all(output)
 

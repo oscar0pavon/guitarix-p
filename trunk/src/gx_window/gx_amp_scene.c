@@ -40,7 +40,9 @@ enum { KNOBS_MAX = 8, SHADOW_SIZE = 4096, DEPTH_SIZE = 2048 };
 #define KNOB_SWEEP_DEGREES 270.0f
 #define FIELD_OF_VIEW_DEGREES 22.0f
 //how far down the camera looks, which shows the tops and the slant
-#define CAMERA_PITCH_DEGREES 8.0f
+//how far the camera of the rig view can be dragged from straight ahead
+#define RIG_YAW_LIMIT 15.0f
+#define RIG_PITCH_LIMIT 8.0f
 #define FRAMING_MARGIN 1.02f
 #define EXPOSURE 1.1f
 #define DIM_EXPOSURE 0.25f
@@ -52,15 +54,19 @@ static const struct Framing {
   float width, height;
   vec3 centre;
   float selector_room, lift;
+  //how far down the camera looks, which shows the tops and the slant
+  float pitch;
 } framings[GX_VIEWS] = {
-    [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f},
-    [GX_VIEW_RIG] = {10.4f, 12.9f, {4.8f, -0.4f, -6.45f}, 1.22f, 0.04f},
-    [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0},
+    [GX_VIEW_HEAD] = {10.4f, 4.1f, {4.8f, -0.4f, -2.0f}, 1.5f, 0.06f, 8},
+    [GX_VIEW_RIG] = {20.0f, 12.9f, {9.1f, -0.4f, -6.45f}, 1.22f, 0.04f, 13},
+    [GX_VIEW_PEDALS] = {6.4f, 5.2f, {5.0f, -0.4f, -6.45f}, 1.35f, 0, 8},
 };
 
+static _Atomic float rig_yaw, rig_pitch;
+
 //the middle of the rig, which the shadows cover
-static vec3 rig_centre = {4.8f, -0.4f, -6.45f};
-#define AMP_RADIUS 8.8f
+static vec3 rig_centre = {8.2f, -0.8f, -6.45f};
+#define AMP_RADIUS 11.5f
 
 //of the exported knob, before the scale of its place
 #define KNOB_RADIUS 0.3f
@@ -115,6 +121,27 @@ static const float pedal_lamp[3] = {1.13f, -0.08f, -2.6f};
 static const float pedal_title[3] = {0.52f, 0, -3.38f};
 #define FOOTSWITCH_RADIUS 0.4f
 #define PEDAL_LAMP_RADIUS 0.09f
+//from the first knob to the middle of a pedal
+static const float pedal_middle[3] = {0.52f, 0.26f, -1.365f};
+//the board stands on the floor beside the cabinet, tilted toward the camera
+#define BOARD_X 14.1f
+#define BOARD_Y -1.5f
+#define BOARD_RISE 2.0f
+#define BOARD_SCALE 0.6f
+#define BOARD_SLOPE_DEGREES 35.0f
+enum { BOARD_SLOTS = 4 };
+#define BOARD_SLOT 3.0f
+//half of a pedal, where the leads of the two end ones start
+#define PEDAL_HALF 1.08f
+//a patch between each two pedals and a lead at either end
+enum { CABLES = PEDALS + 1 };
+static PModel cables[CABLES];
+_Static_assert((int)PEDALS <= (int)BOARD_SLOTS, "the board has no room");
+static PModel board;
+//the height of the floor under each cabinet shape
+static const float floors[GX_CAB_SHAPES] = {
+    [GX_CAB_SLANT] = -12.84f, [GX_CAB_VERTICAL] = -12.24f,
+    [GX_CAB_WIDE] = -9.64f, [GX_CAB_SMALL] = -10.84f};
 static atomic_int cab_color, cab_covering, cab_cloth;
 
 static int choice_of(int choice, int count) {
@@ -194,6 +221,9 @@ bool gx_amp_scene_knob_enabled(int knob) {
   return atomic_load(&enabled[knob]);
 }
 
+//a head and the pedals
+enum { UNITS_MAX = PEDALS + 1 };
+
 static int shown_units(Amp *units[]);
 
 static bool is_enabled(const Knob *knob) {
@@ -253,7 +283,7 @@ static bool place_model(PModel *model, const char *directory,
   static struct {
     char name[64];
     PModel model;
-  } sources[2 * GX_AMP_COUNT + PEDALS + 1]; //the pedals share one knob
+  } sources[2 * GX_AMP_COUNT + PEDALS + 4]; //and a knob and the cables
   static int source_count;
 
   for (int i = 0; i < source_count; i++)
@@ -324,13 +354,78 @@ static void camera_matrices(float width, float window_height, mat4 view,
 
   vec3 target = {framing->centre[0], framing->centre[1],
                  framing->centre[2] - framing->lift * height};
-  float pitch = glm_rad(CAMERA_PITCH_DEGREES);
-  vec3 eye = {target[0], target[1] - distance * cosf(pitch),
+  bool rig = gx_view() == GX_VIEW_RIG;
+  float pitch = glm_rad(framing->pitch + (rig ? atomic_load(&rig_pitch) : 0));
+  float yaw = rig ? glm_rad(atomic_load(&rig_yaw)) : 0;
+  vec3 eye = {target[0] + distance * cosf(pitch) * sinf(yaw),
+              target[1] - distance * cosf(pitch) * cosf(yaw),
               target[2] + distance * sinf(pitch)};
   glm_lookat_rh_zo(eye, target, (vec3){0, 0, 1}, view);
   glm_perspective_rh_zo(glm_rad(FIELD_OF_VIEW_DEGREES), aspect, 0.1f,
                         distance * 3, projection);
   projection[1][1] *= -1;
+}
+
+static void look(float yaw, float pitch) {
+  atomic_store(&rig_yaw, glm_clamp(yaw, -RIG_YAW_LIMIT, RIG_YAW_LIMIT));
+  atomic_store(&rig_pitch, glm_clamp(pitch, -RIG_PITCH_LIMIT, RIG_PITCH_LIMIT));
+  gx_amp_scene_changed();
+}
+
+void gx_amp_scene_orbit(float yaw, float pitch) {
+  look(atomic_load(&rig_yaw) + yaw, atomic_load(&rig_pitch) + pitch);
+}
+
+void gx_amp_scene_face_front(void) { look(0, 0); }
+
+static void board_matrix(mat4 out) {
+  int cab = atomic_load(&shown_cab);
+  float floor = floors[cab < 0 ? GX_CAB_SLANT : shape_of(cab)];
+  glm_translate_make(out, (vec3){BOARD_X, BOARD_Y, floor + BOARD_RISE});
+  glm_rotate(out, glm_rad(BOARD_SLOPE_DEGREES - 90), (vec3){1, 0, 0});
+  glm_scale_uni(out, BOARD_SCALE);
+}
+
+static float slot_x(float slot) {
+  return (slot - (BOARD_SLOTS - 1) / 2.0f) * BOARD_SLOT;
+}
+
+//cable 0 leads in, the last one out, and the others join two pedals
+static void cable_matrix(int cable, mat4 out) {
+  float x = cable == 0        ? slot_x(0) - PEDAL_HALF
+            : cable == PEDALS ? slot_x(PEDALS - 1) + PEDAL_HALF
+                              : slot_x(cable - 0.5f);
+  board_matrix(out);
+  glm_translate(out, (vec3){x, 0, 0});
+}
+
+static int pedal_of(const Amp *unit) {
+  for (int i = 0; i < PEDALS; i++)
+    if (unit == &pedals[i])
+      return i;
+  return -1;
+}
+
+//where a head or a pedal stands: as exported, or in its slot of the board
+static void unit_matrix(const Amp *unit, mat4 out) {
+  int pedal = pedal_of(unit);
+  if (pedal < 0 || gx_view() != GX_VIEW_RIG) {
+    glm_mat4_identity(out);
+    return;
+  }
+  board_matrix(out);
+  glm_translate(out, (vec3){slot_x(pedal), 0, 0});
+  vec3 middle;
+  glm_vec3_add((float *)unit->knobs[0].position, (float *)pedal_middle, middle);
+  glm_vec3_negate(middle);
+  glm_translate(out, middle);
+}
+
+//a point of a unit, in the world
+static void unit_point(const Amp *unit, const vec3 local, vec3 out) {
+  mat4 matrix;
+  unit_matrix(unit, matrix);
+  glm_mat4_mulv3(matrix, (float *)local, 1, out);
 }
 
 static void window_point(mat4 view_projection, const vec3 world, vec2 out) {
@@ -352,10 +447,13 @@ int gx_amp_scene_knob_at(float x, float y) {
   camera_matrices(pe_window_width, pe_window_height, view, projection);
   glm_mat4_mul(projection, view, view_projection);
 
-  Amp *units[PEDALS];
+  Amp *units[UNITS_MAX];
   int count = shown_units(units);
   for (int unit = 0; unit < count; unit++) {
   const Amp *amp = units[unit];
+  //on the board of the rig view the pedals are only looked at
+  if (pedal_of(amp) >= 0 && gx_view() != GX_VIEW_PEDALS)
+    continue;
   for (int i = 0; i < amp->knob_count; i++) {
     const Knob *knob = &amp->knobs[i];
     if (knob->name < 0)
@@ -365,9 +463,12 @@ int gx_amp_scene_knob_at(float x, float y) {
     glm_vec3_copy((float *)knob->position, side);
     side[0] += KNOB_RADIUS * knob->scale;
 
+    vec3 world;
     vec2 centre, edge;
-    window_point(view_projection, knob->position, centre);
-    window_point(view_projection, side, edge);
+    unit_point(amp, knob->position, world);
+    window_point(view_projection, world, centre);
+    unit_point(amp, side, world);
+    window_point(view_projection, world, edge);
     if (glm_vec2_distance((vec2){x, y}, centre) <=
         glm_vec2_distance(edge, centre))
       return knob->name;
@@ -408,15 +509,19 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
   bool on_pedals = gx_view() == GX_VIEW_PEDALS;
   pe_text_begin(command, target, image_index);
   PFontsFont *flat_font = pfonts_use_font(name_font);
-  Amp *units[PEDALS];
+  Amp *units[UNITS_MAX];
   int count = shown_units(units);
   for (int unit = 0; unit < count; unit++) {
     const Amp *amp = units[unit];
     //pedals are painted dark
-    bool light = on_pedals || dark_plate;
-    for (int i = 0; i < amp->knob_count; i++) {
-      vec3 anchor;
-      glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, anchor);
+    bool pedal = pedal_of(amp) >= 0;
+    bool light = pedal || dark_plate;
+    //too small on the board for names
+    int named = pedal && !on_pedals ? 0 : amp->knob_count;
+    for (int i = 0; i < named; i++) {
+      vec3 raised, anchor;
+      glm_vec3_add((float *)amp->knobs[i].position, (vec3){0, 0, LABEL_RISE}, raised);
+      unit_point(amp, raised, anchor);
       vec2 point;
       window_point(view_projection, anchor, point);
 
@@ -428,7 +533,7 @@ static void draw_labels(PRenderTarget *target, mat4 view_projection,
         text = value;
       }
       float *ink = is_enabled(knob) ? (light ? light_ink : dark_ink)
-                                    : (on_pedals ? faded_paint
+                                    : (pedal ? faded_paint
                                       : light ? faded_light : faded_dark);
       pe_text_draw(text, ink,
                    point[0] - pe_text_width(text) / 2, point[1]);
@@ -475,7 +580,7 @@ void gx_amp_scene_update(void) {
   glm_mat4_mul(projection, view, view_projection);
 
   vec3 top;
-  Amp *units[PEDALS];
+  Amp *units[UNITS_MAX];
   shown_units(units);
   const Knob *first = &units[0]->knobs[0];
   glm_vec3_add((float *)first->position, (vec3){0, 0, LABEL_HEIGHT}, top);
@@ -495,26 +600,27 @@ void gx_amp_scene_update(void) {
   pfonts_use_font(flat_font);
 }
 
-//the head, or the pedals in their view
+//the head first, then the pedals, in the views that have them
 static int shown_units(Amp *units[]) {
-  if (gx_view() != GX_VIEW_PEDALS) {
-    units[0] = current_amp();
-    return 1;
-  }
-  for (int i = 0; i < PEDALS; i++)
-    units[i] = &pedals[i];
-  return PEDALS;
+  int count = 0;
+  if (gx_view() != GX_VIEW_PEDALS)
+    units[count++] = current_amp();
+  if (gx_view() != GX_VIEW_HEAD)
+    for (int i = 0; i < PEDALS; i++)
+      units[count++] = &pedals[i];
+  return count;
 }
 
 static void draw_unit(Amp *unit, mat4 view, mat4 projection,
                       VkCommandBuffer command, uint32_t image_index) {
-  mat4 matrix;
-  glm_mat4_identity(matrix);
-  draw_model(&unit->head, matrix, view, projection, &lights, command,
+  mat4 place, matrix;
+  unit_matrix(unit, place);
+  draw_model(&unit->head, place, view, projection, &lights, command,
              image_index);
   for (int i = 0; i < unit->knob_count; i++) {
     Knob *knob = &unit->knobs[i];
     knob_matrix(knob, matrix);
+    glm_mat4_mul(place, matrix, matrix);
     draw_model(&knob->model, matrix, view, projection,
                is_enabled(knob) ? &lights : &dim_lights, command, image_index);
   }
@@ -526,8 +632,11 @@ static float pedal_place(int pedal, const float *offset, float radius,
   float world[3], side[3], edge[2];
   glm_vec3_add(pedals[pedal].knobs[0].position, (float *)offset, world);
   glm_vec3_add(world, (vec3){radius, 0, 0}, side);
-  gx_amp_scene_point(world, centre);
-  gx_amp_scene_point(side, edge);
+  vec3 placed;
+  unit_point(&pedals[pedal], world, placed);
+  gx_amp_scene_point(placed, centre);
+  unit_point(&pedals[pedal], side, placed);
+  gx_amp_scene_point(placed, edge);
   return edge[0] - centre[0];
 }
 
@@ -536,7 +645,7 @@ static void draw_pedal_faces(void) {
   static const float lit[3] = {1.0f, 0.05f, 0.02f};
   static const float unlit[3] = {0.03f, 0.008f, 0.008f};
   vec3 ink = {0.8f, 0.76f, 0.69f};
-  if (gx_view() != GX_VIEW_PEDALS)
+  if (gx_view() == GX_VIEW_HEAD)
     return;
 
   for (int i = 0; i < PEDALS; i++) {
@@ -544,6 +653,8 @@ static void draw_pedal_faces(void) {
     float radius = pedal_place(i, pedal_lamp, PEDAL_LAMP_RADIUS, centre);
     bool on = is_enabled(&pedals[i].knobs[0]);
     gx_dot(on ? lit : unlit, centre[0], centre[1], radius);
+    if (gx_view() != GX_VIEW_PEDALS)
+      continue;
     pedal_place(i, pedal_title, 0, centre);
     pe_text_draw(pedal_kinds[i].name, ink,
                  centre[0] - pe_text_width(pedal_kinds[i].name) / 2, centre[1]);
@@ -575,7 +686,17 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
   PModel *cab = current_cab();
   if (cab)
     draw_model(cab, matrix, view, projection, &lights, *command, image_index);
-  Amp *units[PEDALS];
+  if (gx_view() == GX_VIEW_RIG) {
+    board_matrix(matrix);
+    draw_model(&board, matrix, view, projection, &lights, *command,
+               image_index);
+    for (int i = 0; i < CABLES; i++) {
+      cable_matrix(i, matrix);
+      draw_model(&cables[i], matrix, view, projection, &lights, *command,
+                 image_index);
+    }
+  }
+  Amp *units[UNITS_MAX];
   int count = shown_units(units);
   for (int i = 0; i < count; i++)
     draw_unit(units[i], view, projection, *command, image_index);
@@ -586,7 +707,7 @@ static void draw_amp(PRenderTarget *target, VkCommandBuffer *command,
 }
 
 static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
-  Amp *units[PEDALS];
+  Amp *units[UNITS_MAX];
   int count = shown_units(units);
   PModel *cab = current_cab();
   mat4 matrix;
@@ -595,11 +716,21 @@ static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
   glm_mat4_identity(matrix);
   if (cab)
     pe_shadow_map_draw(map, command, cab, matrix);
+  if (gx_view() == GX_VIEW_RIG) {
+    board_matrix(matrix);
+    pe_shadow_map_draw(map, command, &board, matrix);
+    for (int i = 0; i < CABLES; i++) {
+      cable_matrix(i, matrix);
+      pe_shadow_map_draw(map, command, &cables[i], matrix);
+    }
+  }
   for (int unit = 0; unit < count; unit++) {
-    glm_mat4_identity(matrix);
-    pe_shadow_map_draw(map, command, &units[unit]->head, matrix);
+    mat4 place;
+    unit_matrix(units[unit], place);
+    pe_shadow_map_draw(map, command, &units[unit]->head, place);
     for (int i = 0; i < units[unit]->knob_count; i++) {
       knob_matrix(&units[unit]->knobs[i], matrix);
+      glm_mat4_mul(place, matrix, matrix);
       pe_shadow_map_draw(map, command, &units[unit]->knobs[i].model, matrix);
     }
   }
@@ -610,12 +741,17 @@ static void draw_depth(PShadowMap *map, VkCommandBuffer command) {
 static void follow_camera(const PRenderTarget *target) {
   static float seen_width, seen_height;
   static int seen_view = -1;
+  static float seen_yaw, seen_pitch;
+  float yaw = atomic_load(&rig_yaw), pitch = atomic_load(&rig_pitch);
   float width = target->extent.width, height = target->extent.height;
-  if (width == seen_width && height == seen_height && gx_view() == seen_view)
+  if (width == seen_width && height == seen_height && gx_view() == seen_view &&
+      yaw == seen_yaw && pitch == seen_pitch)
     return;
   seen_width = width;
   seen_height = height;
   seen_view = gx_view();
+  seen_yaw = yaw;
+  seen_pitch = pitch;
 
   mat4 view, projection, view_projection;
   camera_matrices(width, height, view, projection);
@@ -654,6 +790,14 @@ bool gx_amp_scene_load(const char *art_directory) {
       return false;
   for (int i = 0; i < PEDALS; i++)
     if (!load_amp(&pedals[i], art_directory, pedal_kinds[i].key))
+      return false;
+  if (!load_model(&board, art_directory, "studio3d_board.glb"))
+    return false;
+  for (int i = 0; i < CABLES; i++)
+    if (!place_model(&cables[i], art_directory,
+                     i == 0        ? "studio3d_cable_left.glb"
+                     : i == PEDALS ? "studio3d_cable_right.glb"
+                                   : "studio3d_cable_patch.glb"))
       return false;
   for (int i = 0; i < GX_CAB_SHAPES; i++)
     if (!load_model(&cab_models[i], art_directory, gx_cab_shape_file(i)))

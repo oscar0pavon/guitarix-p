@@ -23,6 +23,8 @@ In this order:
 - [ ] Show that the loaded rig has unsaved changes
 - [x] 3D cabinets under the head (slant, vertical, wide, small) and real time ambient occlusion
 - [x] Head only view and full rig view
+- [x] Pedal board with cables in the rig view, and a camera the mouse moves a few degrees
+- [ ] A way to add pedals to the board, with more slots or a second row
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute

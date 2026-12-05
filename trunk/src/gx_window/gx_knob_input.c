@@ -16,6 +16,7 @@
 #define DRAG_PIXELS 200.0f
 #define FINE_DRAG_PIXELS 1000.0f
 #define SCROLL_STEP 0.02f
+#define ORBIT_DEGREES_PER_PIXEL 0.15f
 #define DOUBLE_CLICK_SECONDS 0.4
 //how long a scrolled knob still counts as being turned
 #define SCROLL_SECONDS 1.0
@@ -24,6 +25,9 @@ static atomic_int dragged = -1;
 static atomic_int scrolled = -1;
 static _Atomic double scroll_end;
 static float drag_position;
+//the camera of the rig view is being dragged around
+static bool orbiting;
+static float last_x, orbit_y;
 static float last_y;
 
 static double seconds_now(void) {
@@ -71,8 +75,17 @@ static void press(const GxWindowHost *host) {
   }
 
   int knob = gx_amp_scene_knob_at(mouse.x, mouse.y);
-  if (knob < 0)
+  if (knob < 0) {
+    static double last_empty;
+    double pressed_at = seconds_now();
+    if (pressed_at - last_empty < DOUBLE_CLICK_SECONDS)
+      gx_amp_scene_face_front();
+    last_empty = pressed_at;
+    orbiting = gx_view() == GX_VIEW_RIG;
+    last_x = mouse.x;
+    orbit_y = mouse.y;
     return;
+  }
 
   double now = seconds_now();
   if (knob == last_knob && now - last_press < DOUBLE_CLICK_SECONDS) {
@@ -115,9 +128,17 @@ void gx_knob_input(const GxWindowHost *host) {
   if ((pressed || released) && !was_pressed)
     press(host);
 
-  if (!pressed)
+  if (!pressed) {
     dragged = -1;
-  else if (was_pressed && dragged >= 0)
+    orbiting = false;
+  } else if (was_pressed && orbiting &&
+             (mouse.x != last_x || mouse.y != orbit_y)) {
+    gx_amp_scene_orbit((last_x - mouse.x) * ORBIT_DEGREES_PER_PIXEL,
+                       (mouse.y - orbit_y) * ORBIT_DEGREES_PER_PIXEL);
+    last_x = mouse.x;
+    orbit_y = mouse.y;
+  }
+  if (pressed && was_pressed && dragged >= 0)
     drag(host);
   was_pressed = pressed;
 
