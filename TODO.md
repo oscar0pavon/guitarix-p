@@ -27,7 +27,20 @@ In this order:
 - [x] The camera glides between views, and the pedals view is a close-up of the board
 - [x] Drag pedals from a floating shelf to build the board
 - [x] Compressor, Boost, Chorus and Tremolo, on a second row
-- [ ] Wah, fuzz, phaser and flanger
+
+More kinds of pedal, all with an engine in guitarix. First:
+- [ ] Tabs on the shelf (Drive, Modulation, Space, Utility), as it is full; the board holds eight of the kinds
+- [ ] Noise gate (`abgate`; the amps and the Gate knob already use `noise_gate`)
+- [ ] Phaser (`phaser_mono`) and flanger (`flanger_mono`)
+- [ ] Tuner pedal, needs a live display
+- [ ] Graphic EQ (`graphiceq`), needs sliders
+
+Later:
+- [ ] Fuzz and dirt: Fuzz Face (`fuzzface`), Big Muff (`bmp`), DS-1 (`bossds1`), MXR Distortion+ (`mxrdist`),
+      Rangemaster (`rangem`)
+- [ ] Uni-Vibe (`vibe`), ring modulator (`ring_modulator`), bit crusher (`bitdowner`)
+- [ ] Zita reverb (`zita_rev1`), reverse and ducking delay (`reversedelay`, `duck_delay`)
+- [ ] Wah (`gcb_95`, `rolandwah`), useful only with a way to sweep it, such as a MIDI expression pedal
 - [ ] Check for audio dropouts while the window is moving (GPU about 35%, 11% idle)
 - [ ] Own `.wav` cabinets in the selector
 - [x] Top bar: input, gate, output, meters, mute
