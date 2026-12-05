@@ -24,6 +24,8 @@
  */
 
 #include "guitarix.h"       // NOLINT
+#include "gx_amp_design.h"
+#include "gx_pengine_window.h"
 
 #ifndef GUITARIX_AS_PLUGIN
 #include <gtkmm/main.h>     // NOLINT
@@ -805,6 +807,79 @@ static bool is_frontend(int argc, char *argv[]) {
     return false;
 }
 
+static void print_message(const Glib::ustring& message, GxLogger::MsgType type, bool plugged) {
+    if (type != GxLogger::kInfo) {
+        std::cerr << message << std::endl;
+    }
+}
+
+// the amp window needs no GTK, only the classic one does
+static void mainAmp(int argc, char *argv[]) {
+    setlocale(LC_ALL, "");
+    Glib::init();
+    Gio::init();
+
+    PosixSignals posixsig(false);
+    Glib::add_exception_handler(sigc::ptr_fun(exception_handler));
+    gx_system::CmdlineOptions options;
+    options.parse(argc, argv);
+    options.process(argc, argv);
+    GxLogger::get_logger().signal_message().connect(sigc::ptr_fun(print_message));
+    if (!gx_window_available()) {
+        gx_print_fatal("window", "the amp window needs a Wayland session");
+    }
+
+    bool need_new_preset;
+    gx_preset::GxSettings::check_settings_dir(options, &need_new_preset);
+    gx_engine::GxMachine machine(options);
+    gx_jack::GxJack::rt_watchdog_set_limit(options.get_idle_thread_timeout());
+    Glib::RefPtr<Glib::MainLoop> loop = Glib::MainLoop::create();
+    const sigc::slot<void> quit = sigc::mem_fun(loop.operator->(), &Glib::MainLoop::quit);
+
+    machine.loadstate();
+    machine.disable_autosave(options.get_opt_save_on_exit());
+    gx_jack::GxJack& jack = *machine.get_jack();
+    if (!jack.gx_jack_connection(true, true, 0, options)) {
+        gx_print_fatal("jack", "cannot connect to the server");
+    }
+    jack.shutdown.connect(quit);
+    machine.set_jack_insert(machine.get_parameter_value<bool>("engine.insert"));
+    if (need_new_preset) {
+        machine.create_default_scratch_preset();
+    }
+    // midi feedback needs the state loaded again
+    if (options.system_midiout) machine.loadstate();
+    if (options.system_tuner_midiout) machine.set_parameter_value("system.midiout_tuner", true);
+    if (!options.get_setbank().empty()) {
+        machine.load_preset(machine.get_bank_file(options.get_cmdline_bank()), options.get_cmdline_preset());
+    }
+    const int port = options.get_rpcport();
+    if (port != RPCPORT_DEFAULT && port != RPCPORT_NONE) {
+        machine.start_socket(quit, options.get_rpcaddress(), port);
+    }
+
+    gx_studio::AmpFollower follower(machine);
+    PengineWindow window(machine);
+    window.signal_closed().connect(quit);
+    window.signal_failed().connect(sigc::bind(
+        sigc::ptr_fun(static_cast<void (*)(const char*, const std::string&)>(gx_print_fatal)),
+        "window", std::string("the amp window cannot load its models")));
+    loop->run();
+    machine.stop_socket();
+    gx_child_process::childprocs.killall();
+}
+
+static bool needs_classic_window(int argc, char *argv[]) {
+    for (int i = 0; i < argc; ++i) {
+        for (const char *option : {"-L", "--liveplaygui", "-E", "--hideonquit"}) {
+            if (strcmp(argv[i], option) == 0) {
+                return true;
+            }
+        }
+    }
+    return is_frontend(argc, argv) || getenv("NSM_URL");
+}
+
 static void mainGtk(gx_system::CmdlineOptions& options, NsmSignals& nsmsig, GxTheme& theme, GxSplashBox *Splash, bool need_new_preset) {
 /*
     GxRtCheck rtc;
@@ -925,11 +1000,9 @@ static void mainProg(int argc, char *argv[]) {
     }
     GxSplashBox * Splash = NULL;
 #ifdef NDEBUG
-    if (frontend || !MainWindow::uses_amp_window(options, nsmsig)) {
-        Splash = new GxSplashBox(options.get_pixmap_filepath("gx_splash.png"));
-        GxLogger::get_logger().signal_message().connect(
-            sigc::mem_fun(Splash, &GxSplashBox::on_message));
-    }
+    Splash =  new GxSplashBox(options.get_pixmap_filepath("gx_splash.png"));
+    GxLogger::get_logger().signal_message().connect(
+    sigc::mem_fun(Splash, &GxSplashBox::on_message));
     g_log_set_handler("Gtk",G_LOG_LEVEL_WARNING,null_handler,NULL);
 #endif
     GxExit::get_instance().signal_msg().connect(
@@ -981,8 +1054,10 @@ int main(int argc, char *argv[]) {
 #endif
     if (is_headless(argc, argv)) {
         mainHeadless(argc, argv);
-    } else {
+    } else if (needs_classic_window(argc, argv)) {
         mainProg(argc, argv);
+    } else {
+        mainAmp(argc, argv);
     }
     } catch (...) {
         exception_handler();

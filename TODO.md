@@ -40,7 +40,13 @@ In this order:
 - [ ] pway: skip the data device when the compositor has no seat
 
 ## Removing the studio window
-The classic window is only left for NSM, Live Play, hide-on-quit and a remote engine. Done in this order:
+The classic window is only left for NSM, Live Play, hide-on-quit and a remote engine.
+
+- [x] Start the amp window without GTK
+- [ ] Remove the classic window and its modes from the build, and GTK from `guitarix.h` and `wscript`
+- [ ] Without GTK: errors show only on the terminal, and guitarix quits when JACK does
+
+Done in this order:
 1. [x] Move the logic the studio window carried into `AmpFollower`
 2. [x] Rigs, with keyboard input for their names
 3. [x] Input, gate, meters and mute

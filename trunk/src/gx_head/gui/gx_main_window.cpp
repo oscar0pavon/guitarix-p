@@ -24,9 +24,6 @@
  */
 
 #include <guitarix.h>
-#include "gx_amp_design.h"
-#include "gx_pengine_window.h"
-#include "gx_amp_design.h"
 #include <gtkmm/accelmap.h>
 #include "jsonrpc.h"
 #include <boost/algorithm/string/replace.hpp>
@@ -2483,34 +2480,8 @@ void MainWindow::hide_extended_settings() {
     }
 }
 
-bool MainWindow::uses_amp_window(const gx_system::CmdlineOptions& options,
-                                 const NsmSignals& nsmsig) {
-    return !nsmsig.nsm_session_control && !options.get_liveplaygui() && !options.get_hideonquit();
-}
-
 void MainWindow::show_main_window() {
-    gx_engine::GxMachine *local = dynamic_cast<gx_engine::GxMachine*>(&machine);
-    if (!local || !uses_amp_window(options, nsmsig)) {
-        bld.window->show();
-        return;
-    }
-    if (!gx_window_available()) {
-        gx_print_fatal("window", "the amp window needs a Wayland session");
-    }
-    amp_follower = std::make_unique<gx_studio::AmpFollower>(machine);
-    amp_window = std::make_unique<PengineWindow>(machine);
-    amp_window->signal_closed().connect(
-        sigc::mem_fun(*this, &MainWindow::on_amp_window_closed));
-    amp_window->signal_failed().connect(
-        sigc::mem_fun(*this, &MainWindow::on_amp_window_failed));
-}
-
-void MainWindow::on_amp_window_closed() {
-    on_quit();
-}
-
-void MainWindow::on_amp_window_failed() {
-    gx_print_fatal("window", "the amp window cannot load its models");
+    bld.window->show();
 }
 
 void MainWindow::run() {
